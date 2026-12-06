@@ -85,11 +85,11 @@ final class AdBanner {
             status("Requesting banner");
             try {
                 LinearLayout slot=new LinearLayout(a);slot.setTag(tag);slot.setOrientation(LinearLayout.VERTICAL);slot.setGravity(Gravity.CENTER_HORIZONTAL);
-                slot.setPadding(0,dp(a,16),0,dp(a,16));slot.setVisibility(View.INVISIBLE);
-                TextView label=new TextView(a);label.setText(BuildConfig.DEBUG?"Advertisement · Test":"Advertisement");label.setTextColor(0xff53627a);label.setTextSize(11);label.setGravity(Gravity.CENTER);label.setPadding(0,0,0,dp(a,6));
+                slot.setPadding(0,dp(a,16),0,dp(a,16));
+                TextView label=new TextView(a);label.setText(BuildConfig.DEBUG?"Advertisement · Test":"Advertisement");label.setTextColor(0xff53627a);label.setTextSize(11);label.setGravity(Gravity.CENTER);label.setPadding(0,0,0,dp(a,6));label.setVisibility(View.GONE);
                 slot.addView(label,new LinearLayout.LayoutParams(-1,-2));
                 Banner banner=new Banner(a,new BannerListener(){
-                    @Override public void onReceiveAd(View v){parent.post(()->{if(slot.isAttachedToWindow()&&allowed(a)){slot.setVisibility(View.VISIBLE);status("Banner received");}});}
+                    @Override public void onReceiveAd(View v){parent.post(()->{if(slot.isAttachedToWindow()&&allowed(a)){slot.setVisibility(View.VISIBLE);label.setVisibility(View.VISIBLE);status("Banner received");}});}
                     @Override public void onFailedToReceiveAd(View v){parent.post(()->{if(slot.isAttachedToWindow()){slot.setVisibility(View.GONE);status("No banner returned (network or inventory)");}});}
                     @Override public void onImpression(View v){if(slot.isAttachedToWindow())status("Banner impression reported");}
                     @Override public void onClick(View v){}
