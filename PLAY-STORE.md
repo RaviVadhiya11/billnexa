@@ -1,4 +1,4 @@
-# Google Play submission checklist — BillNexa v3.0
+# Google Play submission checklist — BillNexa v3.2
 
 ## Suggested listing
 Name: BillNexa: GST Invoice Maker
@@ -11,16 +11,16 @@ Full description:
 BillNexa is an offline billing and invoice studio for shops, small businesses and freelancers. Create GST and non-GST invoices, maintain product and customer records, enter HSN/SAC, discounts and tax rates, and record paid or outstanding balances. Export premium saffron invoices as print-ready PDF or high-resolution JPG, share files through Android and keep local JSON backups. No sign-in required. Tax calculations are based on user-entered values and are not a guarantee of compliance.
 
 ## App content draft (verify against the signed final bundle)
-- Ads: No, current build has no advertising SDK.
+- Ads: Yes, optional Start.io banners on Home.
 - App access: all functionality is available without sign-in.
-- Data safety: records are processed and stored on-device, no developer server or analytics. User-initiated exports/shares use chosen apps. Review Play's definitions and exclusions before declaring no collection/sharing.
+- Data safety: billing records remain on-device; optional Start.io SDK may collect/share device identifiers, IP-derived location, app/device information, diagnostics and advertising interactions. Review the final merged manifest, current SDK disclosures and actual behavior before submitting store declarations. User-initiated exports/shares use chosen apps.
 - Privacy policy: publish docs/privacy.html as a publicly accessible web page, verify URL and contact. Terms of Use and Help & Support are available in the app and in docs/terms.html and docs/support.html.
 - Account deletion: no accounts are created; local deletion is available under More → Privacy & data controls.
 - Financial features: declare applicable features accurately; this app records invoice/payment amounts but does not process payments, provide loans or hold funds.
 - Content rating, target audience and declarations: complete the Play Console questionnaires honestly.
 - App icon: upload a 512×512 Play listing icon; in-app adaptive launcher icon is separate.
 - Feature graphic: 1024×500. Upload real app screenshots (no customer personal information).
-- Signed AAB: version code 14, target API 36; upload-key signing required.
+- Signed AAB: version code 16, target API 36; upload-key signing required.
 - Test: invoice totals, GST modes, old database upgrade, product search/add, PDF and JPG output, long invoices, file sharing, print, backup/restore, local deletion, handwritten signature drawing and export, Android 16 layout and keyboard behavior.
 - Verify Play pre-launch report and fix issues. If the account is subject to new personal-account testing requirements, complete the required closed test before applying for production access.
 - No approval or successful production release is guaranteed.
@@ -31,4 +31,4 @@ https://support.google.com/googleplay/android-developer/answer/9859455
 https://support.google.com/googleplay/android-developer/answer/10787469
 https://support.google.com/googleplay/android-developer/answer/14151465
 
-Native v3.0: test upgrade from v2.1/v2.2 using populated business records, signature, logo, inventory and quotes. Verify fresh install, backup restore, native forms, file chooser, status bar and Android 16 pre-launch report.
+Native v3.2: test upgrade from v2.1/v2.2 using populated business records, signature, logo, inventory and quotes. Verify fresh install, backup restore, native forms, file chooser, status bar and Android 16 pre-launch report.
