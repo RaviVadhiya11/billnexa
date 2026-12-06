@@ -15,6 +15,7 @@ android {
     signingConfigs {
         if (releaseSigned) {
             release {
+                storeType 'PKCS12'
                 storeFile file(System.getenv('BILLNEXA_KEYSTORE_PATH'))
                 storePassword System.getenv('BILLNEXA_STORE_PASSWORD')
                 keyAlias System.getenv('BILLNEXA_KEY_ALIAS')

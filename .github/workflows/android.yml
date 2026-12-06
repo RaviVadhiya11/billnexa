@@ -75,7 +75,23 @@ jobs:
           umask 077
           export BILLNEXA_KEYSTORE_PATH="$RUNNER_TEMP/billnexa-upload.jks"
           trap 'rm -f "$BILLNEXA_KEYSTORE_PATH"' EXIT
-          printf '%s' "$BILLNEXA_KEYSTORE_BASE64" | base64 --decode > "$BILLNEXA_KEYSTORE_PATH"
+          if ! printf '%s' "$BILLNEXA_KEYSTORE_BASE64" | base64 --decode > "$BILLNEXA_KEYSTORE_PATH"; then
+            echo "::error::Keystore Base64 is invalid. Copy the entire encoded file again."
+            exit 1
+          fi
+          if [ "$BILLNEXA_STORE_PASSWORD" != "$BILLNEXA_KEY_PASSWORD" ]; then
+            echo "::error::PKCS12 requires matching store and key passwords. Check both secrets."
+            exit 1
+          fi
+          if ! keytool -list -storetype PKCS12 -keystore "$BILLNEXA_KEYSTORE_PATH" -storepass:env BILLNEXA_STORE_PASSWORD -alias "$BILLNEXA_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error::PKCS12 file, store password or alias is invalid. Check the three secrets."
+            exit 1
+          fi
+          if ! keytool -certreq -storetype PKCS12 -keystore "$BILLNEXA_KEYSTORE_PATH" -storepass:env BILLNEXA_STORE_PASSWORD -keypass:env BILLNEXA_KEY_PASSWORD -alias "$BILLNEXA_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error::Unable to access private signing key. Check key password and keystore."
+            exit 1
+          fi
+          echo "Signing credentials verified."
           gradle :app:assembleRelease :app:bundleRelease --no-daemon --max-workers=2
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
           sha256sum app/build/outputs/apk/release/app-release.apk > app/build/outputs/apk/release/app-release.apk.sha256
