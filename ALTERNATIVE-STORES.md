@@ -1,6 +1,6 @@
-# BillNexa 3.2 — Alternative store release
+# BillNexa 3.3 — Alternative store release
 
-Package: in.pixelfire.billnexa; version code 16; min Android 6; target Android 16.
+Package: in.pixelfire.billnexa; version code 17; min Android 6; target Android 16.
 
 ## Build and publish
 1. Create or reuse the correct **app-signing** keystore locally. Keep encrypted backups; do not commit credentials. Preserve the signing key of any previous public APK.
@@ -14,7 +14,7 @@ Short description: Create bills, GST invoices and quotations; manage stock and p
 Full description: BillNexa is a native Android billing workspace for retailers, freelancers and small businesses. Create and share PDF or JPG bills, organize customers and products, track outstanding payments, manage optional inventory and export local backups. Tax compliance must be checked independently. No payments are processed by the app.
 
 ## Ads phase (integrated; verification pending)
-Start.io SDK 5.5.2, App ID 211789405. Home-only banner, opt-in advertising preference, debug test ads, release live ads, no splash/return/interstitial calls. Privacy policy updated. Confirm chosen store eligibility, account/payment approval, app URL, advertising declarations and any app-ads.txt requirement with Start.io. Test consent, no-fill, offline behaviour and lifecycle. Review the merged manifest and current SDK data disclosures before publishing; never click live ads for testing.
+Start.io SDK 5.5.2, App ID 211789405. One banner per eligible browsing screen, opt-in advertising preference, debug test ads, release live ads, no splash/return/interstitial calls. Privacy policy updated. Confirm chosen store eligibility, account/payment approval, app URL, advertising declarations and any app-ads.txt requirement with Start.io. Test consent, no-fill, offline behaviour and lifecycle. Review the merged manifest and current SDK data disclosures before publishing; never click live ads for testing.
 
 ## Release QA (pending)
 - Clean installation and signed upgrade; offline launch and migration; backup and restore.
@@ -23,3 +23,7 @@ Start.io SDK 5.5.2, App ID 211789405. Home-only banner, opt-in advertising prefe
 - History sorting and filters; small screens, large text, keyboard and navigation.
 - Handwritten and imported signatures, PDF/JPG, multi-page print and sharing.
 - Check public policy pages and store forms against the exact shipped APK.
+
+## v3.3 advertising placement QA
+- One inline banner at the end of eligible browsing screens: Home, Bills, Customers, Items, Product Bill Studio, Inventory, Reports, Quotations and Ledger. No editor, preview, signature, payment dialog, export, settings or privacy page placement.
+- Test navigation, scroll, rotation, keyboard and offline use; failed banner requests collapse the slot. More > Advertising & privacy shows the last callback status for the session. A live banner is not guaranteed by a successful build; review Start.io delivery and app URL eligibility.

@@ -14,17 +14,22 @@ import com.startapp.sdk.ads.banner.Banner;
 import com.startapp.sdk.ads.banner.BannerListener;
 import com.startapp.sdk.adsbase.StartAppSDK;
 
-/** Home-only advertising; billing data is never passed to the ad SDK. */
+/** One banner on an eligible browsing screen; billing data is never passed to the ad SDK. */
 final class AdBanner {
     private static final String ID = "211789405";
     private static boolean initialized;
     private static boolean attempted;
+    private static String lastStatus="Not requested in this session";
+    static String status(Context c) { return allowed(c)?(BuildConfig.DEBUG?"Test mode · ":"Live mode · ")+lastStatus:"Disabled by preference"; }
+    private static void status(String value){lastStatus=value;android.util.Log.d("BillNexaAds",value);}
+    static boolean eligible(String screen){return java.util.Arrays.asList("home","invoices","customers","products","productstudio","inventory","reports","quotes","ledger").contains(screen);}
     private static final String POLICY = "https://www.start.io/policy/privacy-policy/";
     private static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("billnexa_ad_preferences", Context.MODE_PRIVATE);
     }
     static boolean allowed(Context c) { return prefs(c).getBoolean("allowed", false); }
     private static void set(Activity a, boolean allow) {
+        if(!allow)status("Disabled by preference");else status("Waiting for a banner request");
         prefs(a).edit().putBoolean("allowed",allow).putLong("choice_time",System.currentTimeMillis()).apply();
         if (initialized && !allow) {
             try { StartAppSDK.setUserConsent(a,"pas",System.currentTimeMillis(),false); }
@@ -43,6 +48,7 @@ final class AdBanner {
             StartAppSDK.setUserConsent(a,"pas",prefs(a).getLong("choice_time",System.currentTimeMillis()),false);
             initialized=true;
         } catch (RuntimeException | LinkageError e) {
+            status("SDK initialization unavailable");
             android.util.Log.w("BillNexaAds","Ad initialization unavailable",e);
         }
         return initialized;
@@ -58,28 +64,34 @@ final class AdBanner {
             .setNegativeButton("Disable ads",(d,w)->{set(a,false);refresh.run();})
             .setPositiveButton("Enable ads",(d,w)->{set(a,true);refresh.run();}).show();
     }
-    static void attach(Activity a,LinearLayout parent) {
+    static void attach(Activity a,LinearLayout parent,String screen) {
+        if(!eligible(screen))return;
+        final String tag="billnexa-ad-slot";
+        if(parent.findViewWithTag(tag)!=null)return;
         if (!allowed(a)) {
-            if (prefs(a).contains("allowed")) return;
-            TextView choice=new TextView(a);choice.setText("Support BillNexa with optional banner ads  ·  Choose preferences");
+            if (!"home".equals(screen)||prefs(a).contains("allowed")) return;
+            TextView choice=new TextView(a);choice.setTag(tag);choice.setText("Support BillNexa with optional banner ads  ·  Choose preferences");
             choice.setTextColor(0xff53627a);choice.setTextSize(13);choice.setGravity(Gravity.CENTER);
             choice.setPadding(dp(a,12),dp(a,12),dp(a,12),dp(a,12));choice.setMinHeight(dp(a,48));
             choice.setFocusable(true);choice.setOnClickListener(v->preferences(a,()->{
-                parent.removeView(choice);attach(a,parent);
+                parent.removeView(choice);attach(a,parent,screen);
             }));
             parent.addView(choice,new LinearLayout.LayoutParams(-1,-2));return;
         }
         parent.post(()->{
-            if (!parent.isAttachedToWindow() || !parent.isShown() || a.isFinishing() || parent.getWidth()-parent.getPaddingLeft()-parent.getPaddingRight()<dp(a,320) || !init(a)) return;
+            if (!parent.isAttachedToWindow() || !parent.isShown() || a.isFinishing() || !allowed(a) || parent.findViewWithTag(tag)!=null) return;
+            if(parent.getWidth()-parent.getPaddingLeft()-parent.getPaddingRight()<dp(a,320)){status("Screen too narrow for standard banner");return;}
+            if(!init(a))return;
+            status("Requesting banner");
             try {
-                LinearLayout slot=new LinearLayout(a);slot.setOrientation(LinearLayout.VERTICAL);slot.setGravity(Gravity.CENTER_HORIZONTAL);
-                slot.setPadding(0,dp(a,12),0,dp(a,12));
-                TextView label=new TextView(a);label.setText(BuildConfig.DEBUG?"Advertisement · Test":"Advertisement");label.setTextColor(0xff53627a);label.setTextSize(11);label.setGravity(Gravity.CENTER);label.setVisibility(View.GONE);
+                LinearLayout slot=new LinearLayout(a);slot.setTag(tag);slot.setOrientation(LinearLayout.VERTICAL);slot.setGravity(Gravity.CENTER_HORIZONTAL);
+                slot.setPadding(0,dp(a,16),0,dp(a,16));slot.setVisibility(View.INVISIBLE);
+                TextView label=new TextView(a);label.setText(BuildConfig.DEBUG?"Advertisement · Test":"Advertisement");label.setTextColor(0xff53627a);label.setTextSize(11);label.setGravity(Gravity.CENTER);label.setPadding(0,0,0,dp(a,6));
                 slot.addView(label,new LinearLayout.LayoutParams(-1,-2));
                 Banner banner=new Banner(a,new BannerListener(){
-                    @Override public void onReceiveAd(View v){a.runOnUiThread(()->{if(slot.isAttachedToWindow()&&allowed(a))label.setVisibility(View.VISIBLE);});}
-                    @Override public void onFailedToReceiveAd(View v){a.runOnUiThread(()->label.setVisibility(View.GONE));}
-                    @Override public void onImpression(View v){}
+                    @Override public void onReceiveAd(View v){parent.post(()->{if(slot.isAttachedToWindow()&&allowed(a)){slot.setVisibility(View.VISIBLE);status("Banner received");}});}
+                    @Override public void onFailedToReceiveAd(View v){parent.post(()->{if(slot.isAttachedToWindow()){slot.setVisibility(View.GONE);status("No banner returned (network or inventory)");}});}
+                    @Override public void onImpression(View v){if(slot.isAttachedToWindow())status("Banner impression reported");}
                     @Override public void onClick(View v){}
                 });
                 LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.gravity=Gravity.CENTER_HORIZONTAL;
@@ -88,7 +100,7 @@ final class AdBanner {
                     public void onViewAttachedToWindow(View v){}
                     public void onViewDetachedFromWindow(View v){try{banner.hideBanner();}catch(RuntimeException ignored){}}
                 });
-            } catch(RuntimeException | LinkageError e){android.util.Log.w("BillNexaAds","Banner unavailable",e);}
+            } catch(RuntimeException | LinkageError e){status("Banner unavailable");android.util.Log.w("BillNexaAds","Banner unavailable",e);}
         });
     }
 }
