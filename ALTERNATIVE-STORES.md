@@ -1,6 +1,6 @@
-# BillNexa 3.1 — Alternative store release
+# BillNexa 3.2 — Alternative store release
 
-Package: in.pixelfire.billnexa; version code 15; min Android 6; target Android 16.
+Package: in.pixelfire.billnexa; version code 16; min Android 6; target Android 16.
 
 ## Build and publish
 1. Create or reuse the correct **app-signing** keystore locally. Keep encrypted backups; do not commit credentials. Preserve the signing key of any previous public APK.
@@ -13,8 +13,8 @@ Title: BillNexa – Bill & Invoice Maker
 Short description: Create bills, GST invoices and quotations; manage stock and payments offline.
 Full description: BillNexa is a native Android billing workspace for retailers, freelancers and small businesses. Create and share PDF or JPG bills, organize customers and products, track outstanding payments, manage optional inventory and export local backups. Tax compliance must be checked independently. No payments are processed by the app.
 
-## Ads phase (not enabled)
-Candidate: Start.io (https://www.start.io/mobile-monetization/). Confirm eligibility for the chosen store, package and publisher country with the network. Register the real app ID. Prefer a clearly labelled banner on the home dashboard only; no app-open, forced interstitial, editor, signature, bill preview, print, or export ads. Add SDK, consent, privacy disclosures and network permissions together in a separately reviewed update. Test no-fill, offline behaviour and lifecycle; never pass invoice/customer data to the network. Do not click live ads for testing.
+## Ads phase (integrated; verification pending)
+Start.io SDK 5.5.2, App ID 211789405. Home-only banner, opt-in advertising preference, debug test ads, release live ads, no splash/return/interstitial calls. Privacy policy updated. Confirm chosen store eligibility, account/payment approval, app URL, advertising declarations and any app-ads.txt requirement with Start.io. Test consent, no-fill, offline behaviour and lifecycle. Review the merged manifest and current SDK data disclosures before publishing; never click live ads for testing.
 
 ## Release QA (pending)
 - Clean installation and signed upgrade; offline launch and migration; backup and restore.

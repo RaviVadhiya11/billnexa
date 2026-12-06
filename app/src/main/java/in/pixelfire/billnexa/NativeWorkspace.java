@@ -88,6 +88,7 @@ final class NativeWorkspace extends LinearLayout {
         pair(quick,"Quotations",false,()->route("quotes"),"Customer ledger",()->route("ledger"));
         add(quick,button("Business profile",false,()->route("profile")));
         LinearLayout recent=card(body);section(recent,"Recent bills");ArrayList<JSONObject> list=records();if(list.isEmpty())add(recent,text("No bills yet. Create your first bill.",13,MUTED,false));for(JSONObject o:list)billRow(recent,o);gap(recent,8);add(recent,button("View all bills",false,()->route("invoices")));
+        AdBanner.attach(activity,body);
     }
     private void billRow(LinearLayout p,JSONObject o){
         LinearLayout r=row();pad(r,12);surface(r,0xfff7f9fc,12,BORDER);LinearLayout left=col();add(left,text(o.optString("number"),15,INK,true));gap(left,4);add(left,text(o.optString("customer"),14,INK,false));add(left,text(o.optString("date")+" · "+o.optString("status"),12,MUTED,false));weight(r,left);gap(r,8);LinearLayout right=col();TextView amount=text(o.optString("total"),15,INK,true);amount.setGravity(Gravity.END);add(right,amount);TextView view=text("View bill ›",12,0xff956315,true);view.setGravity(Gravity.END);add(right,view);r.addView(right,new LayoutParams(LayoutParams.WRAP_CONTENT,LayoutParams.WRAP_CONTENT));r.setOnClickListener(v->openBill(o.optString("id")));r.setFocusable(true);add(p,r);gap(p,8);
@@ -122,8 +123,9 @@ final class NativeWorkspace extends LinearLayout {
     private void addArrow(LinearLayout r){TextView t=text("›",25,0xff956315,true);r.addView(t,new LayoutParams(dp(22),LayoutParams.WRAP_CONTENT));}
     private void settings(){
         heading(body,"Settings","Manage your business, privacy and app preferences.");
-        LinearLayout c=card(body);surface(c,0xff17365c,16,0);add(c,text(data.optString("business").isEmpty()?"Your business":data.optString("business"),21,WHITE,true));gap(c,5);add(c,text("BillNexa · Version 3.1",13,GOLD,false));
+        LinearLayout c=card(body);surface(c,0xff17365c,16,0);add(c,text(data.optString("business").isEmpty()?"Your business":data.optString("business"),21,WHITE,true));gap(c,5);add(c,text("BillNexa · Version 3.2",13,GOLD,false));
         settingsGroup("Business",new String[][]{{"Business profile","Shop name, logo and GSTIN","profile"},{"Saved signature","Draw or upload JPG / PNG signature","signature"},{"Inventory & stock","Product quantities","inventory"},{"Sales reports","Business performance","reports"},{"Quotations","Create estimates","quotes"},{"Customer ledger","Outstanding balances","ledger"}});
+        LinearLayout ads=card(body);section(ads,"Advertising & privacy");add(ads,text("Optional dashboard banners · "+(AdBanner.allowed(activity)?"Enabled":"Disabled"),13,MUTED,false));gap(ads,8);add(ads,button("Advertising preferences",false,()->actions.run("adPrivacy()")));
         settingsGroup("Data & security",new String[][]{{"Backup & restore","Export and import local records","backupsettings"},{"Privacy & data controls","Manage or delete local data","datacontrols"}});
         settingsGroup("Legal & support",new String[][]{{"Privacy Policy","How information is handled","privacy"},{"Terms of Use","Usage rules","terms"},{"Help & FAQ","Common questions","help"},{"Contact Support","Email the developer","support"},{"About BillNexa","App information","about"}});
     }

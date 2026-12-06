@@ -2,7 +2,7 @@ BillNexa · PixelFire Studio
 
 Terms of Use
 
-Updated 26 November 2026
+Updated 6 December 2026
 
 Using BillNexa
 
@@ -26,7 +26,7 @@ PDF, JPG, backup, printing and sharing depend on device capabilities and the And
 
 Availability and updates
 
-Features may change to improve stability, security or compatibility. No uninterrupted or error-free operation is guaranteed. The current version has no paid subscription or in-app payment service.
+Features may change to improve stability, security or compatibility. No uninterrupted or error-free operation is guaranteed. The current version has no paid subscription or in-app payment service. Optional Start.io dashboard advertising requires internet access and is governed by the advertising provider’s terms and privacy policy. Do not click ads artificially or manipulate advertising traffic.
 
 Responsibility and rights
 

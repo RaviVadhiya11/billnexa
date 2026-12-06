@@ -9,8 +9,8 @@ android {
         applicationId 'in.pixelfire.billnexa'
         minSdk 23
         targetSdk 36
-        versionCode 15
-        versionName '3.1'
+        versionCode 16
+        versionName '3.2'
     }
     signingConfigs {
         if (releaseSigned) {
@@ -22,6 +22,7 @@ android {
             }
         }
     }
+    buildFeatures { buildConfig true }
     buildTypes {
         release {
             minifyEnabled false
@@ -29,4 +30,8 @@ android {
         }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies {
+    implementation 'com.startapp:inapp-sdk:5.5.2'
 }

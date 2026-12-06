@@ -1,6 +1,6 @@
-# BillNexa — Offline billing studio v3.1
+# BillNexa — Offline billing studio v3.2
 
-Package: `in.pixelfire.billnexa`. Android 16 target (API 36), minimum API 23. JDK 17, Gradle 8.11.1, Android Gradle Plugin 8.10.1. No account, analytics, ad SDK or Internet permission. Native PDF/JPG output, offline catalogue, invoices and backups.
+Package: `in.pixelfire.billnexa`. Android 16 target (API 36), minimum API 23. JDK 17, Gradle 8.11.1, Android Gradle Plugin 8.10.1. No account required. Optional Start.io 5.5.2 home banner advertising uses internet access; core billing works offline. Native PDF/JPG output, offline catalogue, invoices and backups.
 
 ## Build
 GitHub Actions → Build BillNexa APK. Pushes build a debug APK for device tests and an unsigned release AAB for compilation verification. Do NOT upload the unsigned AAB or debug APK to Play Console.
@@ -33,4 +33,4 @@ Enter a shop name in the bill editor or use a saved business profile. Optional J
 All user-facing screens use Android Java Views. NativeStore uses AtomicFile, validates backups and performs stock transactions on a copy before committing. Existing HTML is retained only as an archived reference; a hidden one-time WebView migration reads the previous localStorage origin on first launch. If migration fails, recovery allows retry or explicit backup restore. Native PDF/JPG/print engine and file provider are retained. This is not a cloud database; exports remain local. Device migration and full feature QA are required before release.
 
 ## Alternative Android store release (v3.1)
-The signed_release workflow also creates a signature-verified APK and SHA-256 checksum. Use BillNexa-signed-distribution-APK for non-Play distribution. Keep the same app-signing key across direct APK updates; a Play upload key is not necessarily the actual installed app's signing key. See ALTERNATIVE-STORES.md. The app remains offline and ad-free until a real network account, SDK configuration and revised privacy disclosures are available.
+The signed_release workflow also creates a signature-verified APK and SHA-256 checksum. Use BillNexa-signed-distribution-APK for non-Play distribution. Keep the same app-signing key across direct APK updates; a Play upload key is not necessarily the actual installed app's signing key. See ALTERNATIVE-STORES.md. Version 3.2 integrates Start.io app ID 211789405, home-only banners and opt-in preferences. Debug builds request test ads; release builds request live ads. Verify merged manifest, SDK behavior, consent, store eligibility and ad delivery before publishing.
