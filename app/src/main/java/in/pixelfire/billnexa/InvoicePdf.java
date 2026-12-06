@@ -12,7 +12,9 @@ import java.util.ArrayList;
 
 final class InvoicePdf {
     static final int W=595,H=842,M=34, END=793;
-    static final int INK=Color.rgb(52,37,24), BLUE=Color.rgb(154,52,18), MUTED=Color.rgb(98,84,73), LINE=Color.rgb(241,213,181), SAFFRON=Color.rgb(255,153,51), DEEP=Color.rgb(180,83,9), CREAM=Color.rgb(255,245,233);
+    private final BillTemplates.Design design;
+    private final int INK,BLUE,LINE,SAFFRON,DEEP,CREAM;
+    private static final int MUTED=0xff536174;
     static final int[] WIDTHS={181,64,73,49,47,113};
     private final JSONObject invoice;
     private final PdfDocument doc;
@@ -22,7 +24,7 @@ final class InvoicePdf {
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private int y,pageNo;
     private boolean table;
-    InvoicePdf(JSONObject data,PdfDocument document,PageRange[] selection){invoice=data;doc=document;ranges=selection;}
+    InvoicePdf(JSONObject data,PdfDocument document,PageRange[] selection){invoice=data;doc=document;ranges=selection;design=BillTemplates.get(data.optString("template"));INK=design.ink;BLUE=design.deep;LINE=design.line;SAFFRON=design.accent;DEEP=design.deep;CREAM=design.light;}
     static int count(JSONObject data) throws Exception {
         InvoicePdf r=new InvoicePdf(data,null,null);r.draw();return r.pageNo;
     }
@@ -45,11 +47,19 @@ final class InvoicePdf {
     private void label(String t,int x,int top,int width,float size,boolean bold,int color,boolean right){drawLayout(layout(t,width,size,bold,color,right?Layout.Alignment.ALIGN_OPPOSITE:Layout.Alignment.ALIGN_NORMAL),x,top);}
     private void start(){
         finish();pageNo++;if(doc!=null&&selected(pageNo-1)){page=doc.startPage(new PdfDocument.PageInfo.Builder(W,H,pageNo).create());canvas=page.getCanvas();}
-        y=30;rect(M,y,W-M,y+5,SAFFRON);y+=12;
-        rect(M,y,W-M,y+49,CREAM);
+        y=30;int style=design.layout;
+        if(style==0||style==1)rect(M,y,W-M,y+5,SAFFRON);
+        if(style==2)rect(M,y,W-M,y+1,LINE);
+        if(style==3){rect(M,y,M+65,y+5,SAFFRON);rect(M+65,y,W-M,y+5,DEEP);}
+        if(style==4){rect(M,y,W-M,y+3,DEEP);rect(M,y+6,W-M,y+7,SAFFRON);}
+        y+=12;
+        boolean dark=style==1||style==4;
+        if(style!=2)rect(M,y,W-M,y+49,dark?DEEP:CREAM);
+        if(style==3)rect(M,y,M+4,y+49,SAFFRON);
+        if(style==2)rect(M,y+48,W-M,y+49,LINE);
         String title=invoice.optString("title","");
-        if(!title.isEmpty())label(title,W-M-250,y+7,238,13,true,BLUE,true);
-        label("No. "+invoice.optString("number")+"  ·  Page "+pageNo,M+12,y+(title.isEmpty()?17:28),W-2*M-24,10,false,MUTED,false);
+        if(!title.isEmpty())label(title,style==3?M+12:W-M-250,y+7,238,13,true,dark?Color.WHITE:BLUE,style!=3);
+        label("No. "+invoice.optString("number")+"  ·  Page "+pageNo,M+12,y+(title.isEmpty()?17:28),W-2*M-24,10,false,dark?Color.WHITE:MUTED,false);
         y+=62;
     }
     private void finish(){
@@ -74,8 +84,8 @@ final class InvoicePdf {
     private void heading(String title){ensure(24);y+=5;paragraph(title,11,true,BLUE);}
     private void header(){
         String[] cols={"Product / service","Qty","Rate","Disc.","GST","Amount"};
-        rect(M,y,W-M,y+23,DEEP);int x=M;
-        for(int n=0;n<cols.length;n++){label(cols[n],x+5,y+6,WIDTHS[n]-10,9,true,Color.WHITE,n>0);x+=WIDTHS[n];}
+        boolean minimal=design.layout==2;rect(M,y,W-M,y+23,minimal?CREAM:DEEP);if(minimal)rect(M,y+22,W-M,y+23,LINE);int x=M;
+        for(int n=0;n<cols.length;n++){label(cols[n],x+5,y+6,WIDTHS[n]-10,9,true,minimal?BLUE:Color.WHITE,n>0);x+=WIDTHS[n];}
         y+=23;
     }
     private void row(JSONArray values,int index){
@@ -84,7 +94,7 @@ final class InvoicePdf {
         int line=0;while(line<maxLines){
             ensure(21);
             int maxChunk=Math.max(1,(END-y-8)/13),take=Math.min(maxChunk,maxLines-line),height=take*13+8;
-            if(index%2==0)rect(M,y,W-M,y+height,Color.rgb(255,248,239));
+            if(design.layout!=2&&index%2==0)rect(M,y,W-M,y+height,CREAM);
             int x=M;for(int n=0;n<6;n++){
                 StaticLayout l=cells[n];
                 if(line<l.getLineCount()&&canvas!=null){
@@ -105,7 +115,7 @@ final class InvoicePdf {
         StaticLayout b=layout(value,157,total?14:11,true,total?BLUE:INK,Layout.Alignment.ALIGN_OPPOSITE);
         int h=Math.max(a.getHeight(),b.getHeight())+12;ensure(h);
         int x=W-M-370;
-        if(total){rect(x,y,W-M,y+h,Color.rgb(255,237,215));rect(x,y,x+4,y+h,SAFFRON);}
+        if(total){rect(x,y,W-M,y+h,CREAM);if(design.layout==2)rect(x,y,W-M,y+1,SAFFRON);else rect(x,y,x+4,y+h,SAFFRON);}
         drawLayout(a,x+6,y+6);drawLayout(b,W-M-163,y+6);y+=h;
     }
     private void drawSignature(JSONArray strokes) throws Exception {

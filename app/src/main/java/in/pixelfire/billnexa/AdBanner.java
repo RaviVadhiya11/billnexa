@@ -22,7 +22,7 @@ final class AdBanner {
     private static String lastStatus="Not requested in this session";
     static String status(Context c) { return allowed(c)?(BuildConfig.DEBUG?"Test mode · ":"Live mode · ")+lastStatus:"Disabled by preference"; }
     private static void status(String value){lastStatus=value;android.util.Log.d("BillNexaAds",value);}
-    static boolean eligible(String screen){return java.util.Arrays.asList("home","invoices","customers","products","productstudio","inventory","reports","quotes","ledger").contains(screen);}
+    static boolean eligible(String screen){return java.util.Arrays.asList("home","invoices","customers","products","productstudio","inventory","reports","quotes","ledger","ready").contains(screen);}
     private static final String POLICY = "https://www.start.io/policy/privacy-policy/";
     private static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("billnexa_ad_preferences", Context.MODE_PRIVATE);

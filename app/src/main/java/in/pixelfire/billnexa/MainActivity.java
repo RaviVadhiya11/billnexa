@@ -98,6 +98,20 @@ public class MainActivity extends Activity {
         try(FileOutputStream out=new FileOutputStream(f)){InvoicePdf.write(data,out,null);}
         return f;
     }
+    void previewDocument(JSONObject data,String title){
+        pdfWorker.execute(()->{File temp=null;Bitmap bitmap=null;try{
+            temp=File.createTempFile("billnexa-preview-",".pdf",getCacheDir());
+            try(FileOutputStream out=new FileOutputStream(temp)){InvoicePdf.write(data,out,null);}
+            int pages;
+            try(ParcelFileDescriptor fd=ParcelFileDescriptor.open(temp,ParcelFileDescriptor.MODE_READ_ONLY);PdfRenderer renderer=new PdfRenderer(fd)){
+                pages=renderer.getPageCount();try(PdfRenderer.Page page=renderer.openPage(0)){
+                    bitmap=Bitmap.createBitmap(714,1010,Bitmap.Config.ARGB_8888);bitmap.eraseColor(Color.WHITE);page.render(bitmap,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                }
+            }
+            final Bitmap image=bitmap;final int total=pages;
+            runOnUiThread(()->{if(isFinishing()||isDestroyed()){image.recycle();return;}ImageView view=new ImageView(this);view.setAdjustViewBounds(true);view.setImageBitmap(image);view.setContentDescription("Rendered PDF page one");ScrollView sc=new ScrollView(this);sc.addView(view);AlertDialog d=new AlertDialog.Builder(this).setTitle(title+" · Page 1 of "+total).setView(sc).setPositiveButton("Close",null).create();d.setOnDismissListener(v->{view.setImageDrawable(null);image.recycle();});d.show();});
+        }catch(Exception|OutOfMemoryError e){if(bitmap!=null)bitmap.recycle();runOnUiThread(()->tell("Could not render preview"));}finally{if(temp!=null)temp.delete();}});
+    }
     void handlePdf(String json,String action){
         if(json==null||json.length()>1000000){tell("Invoice too large");return;}
         if("saveJpg".equals(action)||"shareJpg".equals(action)){handleJpg(json,action);return;}

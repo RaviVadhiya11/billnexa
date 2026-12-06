@@ -1,4 +1,4 @@
-# BillNexa — Offline billing studio v3.3
+# BillNexa — Offline billing studio v3.4
 
 Package: `in.pixelfire.billnexa`. Android 16 target (API 36), minimum API 23. JDK 17, Gradle 8.11.1, Android Gradle Plugin 8.10.1. No account required. Optional Start.io 5.5.2 browsing-screen banner advertising uses internet access; core billing works offline. Native PDF/JPG output, offline catalogue, invoices and backups.
 
@@ -33,4 +33,7 @@ Enter a shop name in the bill editor or use a saved business profile. Optional J
 All user-facing screens use Android Java Views. NativeStore uses AtomicFile, validates backups and performs stock transactions on a copy before committing. Existing HTML is retained only as an archived reference; a hidden one-time WebView migration reads the previous localStorage origin on first launch. If migration fails, recovery allows retry or explicit backup restore. Native PDF/JPG/print engine and file provider are retained. This is not a cloud database; exports remain local. Device migration and full feature QA are required before release.
 
 ## Alternative Android store release (v3.1)
-The signed_release workflow also creates a signature-verified APK and SHA-256 checksum. Use BillNexa-signed-distribution-APK for non-Play distribution. Keep the same app-signing key across direct APK updates; a Play upload key is not necessarily the actual installed app's signing key. See ALTERNATIVE-STORES.md. Version 3.3 integrates Start.io app ID 211789405, one banner per eligible browsing screen and opt-in preferences. Debug builds request test ads; release builds request live ads. Verify merged manifest, SDK behavior, consent, store eligibility and ad delivery before publishing.
+The signed_release workflow also creates a signature-verified APK and SHA-256 checksum. Use BillNexa-signed-distribution-APK for non-Play distribution. Keep the same app-signing key across direct APK updates; a Play upload key is not necessarily the actual installed app's signing key. See ALTERNATIVE-STORES.md. Version 3.4 integrates Start.io app ID 211789405, one banner per eligible browsing screen and opt-in preferences. Debug builds request test ads; release builds request live ads. Verify merged manifest, SDK behavior, consent, store eligibility and ad delivery before publishing.
+
+## v3.4 Template Studio and Bill Ready
+30 free named designs combine five header/table layout families and distinct palettes. New bills use a configurable default, saved bills persist individual template IDs; changing appearance does not alter stock, totals or signatures. PDF, JPG and print share the same renderer. Template sample and actual document first-page PDF previews use local PdfRenderer. The Bill Ready popup follows a successful save and offers PDF/JPG, share, print, template and navigation actions. Existing native AlertDialogs share a rounded navy/gold theme; the ready popup has a separate optional banner below actions. Device QA pending.

@@ -6,7 +6,7 @@ Updated 6 December 2026
 
 Developer and scope
 
-BillNexa is an offline invoice and billing application developed by Ravi Vadhiya (PixelFire Studio). This policy describes the Android app as distributed in version 3.3.
+BillNexa is an offline invoice and billing application developed by Ravi Vadhiya (PixelFire Studio). This policy describes the Android app as distributed in version 3.4.
 
 Information stored on your device
 
@@ -14,7 +14,7 @@ You may enter business and customer names, addresses, contact details, GSTIN, pr
 
 Advertising and choices
 
-Optional advertising: BillNexa includes the Start.io advertising SDK. If you enable ads, Start.io may collect and share device and advertising identifiers, IP address, approximate location inferred from IP, device/app information, diagnostics and ad interactions for advertising, measurement, fraud prevention and related purposes. BillNexa requests non-personalized ads and does not pass invoice, signature, customer, product or business records to the advertising SDK. No precise location permission is requested by BillNexa. Banners can appear on Home, bill history, customer and product directories, product bill studio, inventory, reports, quotations and customer ledger. Bill editing, document preview, export, signature, settings and privacy screens remain ad-free. Advertising is optional; choose your preference on Home or More → Advertising preferences. Disable ads there at any time; banners stop and the initialized SDK may remain active until the app process is fully closed. For additional rights and opt-out, see https://www.start.io/policy/privacy-policy/ and https://www.start.io/optout-right/ or contact privacy@start.io. Core billing works offline.
+Optional advertising: BillNexa includes the Start.io advertising SDK. If you enable ads, Start.io may collect and share device and advertising identifiers, IP address, approximate location inferred from IP, device/app information, diagnostics and ad interactions for advertising, measurement, fraud prevention and related purposes. BillNexa requests non-personalized ads and does not pass invoice, signature, customer, product or business records to the advertising SDK. No precise location permission is requested by BillNexa. Banners can appear on Home, bill history, customer and product directories, product bill studio, inventory, reports, quotations and customer ledger, plus the saved-document Bill Ready action popup. Bill editing, document preview, export, signature, settings and privacy screens remain ad-free. Advertising is optional; choose your preference on Home or More → Advertising preferences. Disable ads there at any time; banners stop and the initialized SDK may remain active until the app process is fully closed. For additional rights and opt-out, see https://www.start.io/policy/privacy-policy/ and https://www.start.io/optout-right/ or contact privacy@start.io. Core billing works offline.
 
 Exports, sharing and printing
 
