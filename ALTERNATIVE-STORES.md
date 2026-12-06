@@ -1,6 +1,6 @@
-# BillNexa 3.4 — Alternative store release
+# BillNexa 3.4.1 — Alternative store release
 
-Package: in.pixelfire.billnexa; version code 18; min Android 6; target Android 16.
+Package: in.pixelfire.billnexa; version code 19; min Android 6; target Android 16.
 
 ## Build and publish
 1. Create or reuse the correct **app-signing** keystore locally. Keep encrypted backups; do not commit credentials. Preserve the signing key of any previous public APK.
@@ -24,9 +24,9 @@ Start.io SDK 5.5.2, App ID 211789405. One banner per eligible browsing screen, o
 - Handwritten and imported signatures, PDF/JPG, multi-page print and sharing.
 - Check public policy pages and store forms against the exact shipped APK.
 
-## v3.4 advertising placement QA
+## v3.4.1 advertising placement QA
 - One inline banner at the end of eligible browsing screens: Home, Bills, Customers, Items, Product Bill Studio, Inventory, Reports, Quotations and Ledger. No editor, preview, signature, payment dialog, export, settings or privacy page placement.
 - Test navigation, scroll, rotation, keyboard and offline use; failed banner requests collapse the slot. More > Advertising & privacy shows the last callback status for the session. A live banner is not guaranteed by a successful build; review Start.io delivery and app URL eligibility.
 
-## v3.4 checks
+## v3.4.1 checks
 Verify each of the 30 template variants in PDF, JPG and print, long invoices, GST/non-GST, logo/signature, old backup compatibility, default selection and per-bill persistence. Verify ready dialog on small/large screens, all export actions, and the separated opt-in banner. Existing app dialogs share the new theme. Live ad fill and store review remain pending.
