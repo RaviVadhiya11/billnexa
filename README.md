@@ -1,4 +1,4 @@
-# BillNexa — Offline billing studio v3.0
+# BillNexa — Offline billing studio v3.1
 
 Package: `in.pixelfire.billnexa`. Android 16 target (API 36), minimum API 23. JDK 17, Gradle 8.11.1, Android Gradle Plugin 8.10.1. No account, analytics, ad SDK or Internet permission. Native PDF/JPG output, offline catalogue, invoices and backups.
 
@@ -31,3 +31,6 @@ Enter a shop name in the bill editor or use a saved business profile. Optional J
 
 ## Native Android architecture
 All user-facing screens use Android Java Views. NativeStore uses AtomicFile, validates backups and performs stock transactions on a copy before committing. Existing HTML is retained only as an archived reference; a hidden one-time WebView migration reads the previous localStorage origin on first launch. If migration fails, recovery allows retry or explicit backup restore. Native PDF/JPG/print engine and file provider are retained. This is not a cloud database; exports remain local. Device migration and full feature QA are required before release.
+
+## Alternative Android store release (v3.1)
+The signed_release workflow also creates a signature-verified APK and SHA-256 checksum. Use BillNexa-signed-distribution-APK for non-Play distribution. Keep the same app-signing key across direct APK updates; a Play upload key is not necessarily the actual installed app's signing key. See ALTERNATIVE-STORES.md. The app remains offline and ad-free until a real network account, SDK configuration and revised privacy disclosures are available.

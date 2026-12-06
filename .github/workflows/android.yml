@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       signed_release:
-        description: Build Play upload-key signed AAB (requires repository secrets)
+        description: Build signed release APK and AAB (requires repository secrets)
         type: boolean
         default: false
 permissions:
@@ -59,7 +59,7 @@ jobs:
           name: BillNexa-unsigned-release-AAB-NOT-FOR-PLAY-UPLOAD
           path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
-      - name: Build signed Play release AAB
+      - name: Build signed distribution APK and AAB
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed_release }}
         shell: bash
         env:
@@ -76,11 +76,21 @@ jobs:
           export BILLNEXA_KEYSTORE_PATH="$RUNNER_TEMP/billnexa-upload.jks"
           trap 'rm -f "$BILLNEXA_KEYSTORE_PATH"' EXIT
           printf '%s' "$BILLNEXA_KEYSTORE_BASE64" | base64 --decode > "$BILLNEXA_KEYSTORE_PATH"
-          gradle :app:bundleRelease --no-daemon --max-workers=2
+          gradle :app:assembleRelease :app:bundleRelease --no-daemon --max-workers=2
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
+          sha256sum app/build/outputs/apk/release/app-release.apk > app/build/outputs/apk/release/app-release.apk.sha256
           jarsigner -verify app/build/outputs/bundle/release/app-release.aab
       - uses: actions/upload-artifact@v4
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed_release }}
         with:
           name: BillNexa-signed-Play-AAB
           path: app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed_release }}
+        with:
+          name: BillNexa-signed-distribution-APK
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/apk/release/app-release.apk.sha256
           if-no-files-found: error
