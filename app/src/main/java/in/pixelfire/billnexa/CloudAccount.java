@@ -17,13 +17,44 @@ final class CloudAccount {
     private String token="", userId="", email="", status="Sign in to protect your records";
     private final SessionVault vault;
     private String refresh="",expectedOwner="";
+    private boolean premium=false,premiumKnown=false,premiumChecking=false;
+    private String premiumPlan="",premiumUntil="";
+    private int premiumGeneration=0;
+    private final Runnable premiumTask=()->checkPremium();
+    boolean isPremium(){return signedIn()&&premiumKnown&&premium;}
+    String premiumStatus(){if(!signedIn())return "Sign in to check your membership";if(!premiumKnown)return "Checking membership · ads paused";return premium?"Premium active · "+premiumPlan+" · until "+premiumUntil:"Free plan";}
+    void checkPremium(){
+        if(closed||!signedIn()||premiumChecking)return;
+        final String auth=token,owner=userId;final int generation=++premiumGeneration;
+        premiumChecking=true;
+        io.execute(()->{
+            JSONObject result=null;
+            try{result=new JSONObject(request("POST","/rest/v1/rpc/billnexa_premium_status",auth,"{}"));}catch(Exception ignored){}
+            final JSONObject answer=result;
+            main.post(()->{
+                if(closed||generation!=premiumGeneration||!owner.equals(userId))return;
+                premiumChecking=false;
+                if(answer!=null&&answer.has("active")){
+                    premiumKnown=true;premium=answer.optBoolean("active",false);
+                    premiumPlan=answer.optString("plan","");premiumUntil=answer.optString("valid_until","");
+                }else premiumKnown=false;
+                AdBanner.accountAdGate(!premiumKnown||premium);
+                main.removeCallbacks(premiumTask);main.postDelayed(premiumTask,premiumKnown?300000:60000);
+                app.membershipChanged();
+            });
+        });
+    }
+    private void resetPremium(boolean block){
+        premiumGeneration++;premiumChecking=false;premium=false;premiumKnown=false;premiumPlan="";premiumUntil="";
+        main.removeCallbacks(premiumTask);AdBanner.accountAdGate(block);
+    }
     private long expiryElapsed=0,nextRefreshAttempt=0;
     private boolean restoring=false;
     private final Runnable refreshTask=()->refreshSession();
     private void scheduleRefresh(long delay){main.removeCallbacks(refreshTask);if(!closed&&!refresh.isEmpty())main.postDelayed(refreshTask,Math.max(1000,delay));}
     void start(){
-        try{JSONObject saved=vault.load();if(saved==null)return;refresh=saved.getString("refresh");expectedOwner=saved.getString("owner");refreshSession();}
-        catch(Exception e){vault.clear();status="Saved sign-in could not be opened. Sign in again.";changed();}
+        try{JSONObject saved=vault.load();if(saved==null){resetPremium(false);app.membershipChanged();return;}refresh=saved.getString("refresh");expectedOwner=saved.getString("owner");refreshSession();}
+        catch(Exception e){vault.clear();resetPremium(false);status="Saved sign-in could not be opened. Sign in again.";changed();app.membershipChanged();}
     }
     void resume(){if(!closed&&!busy&&!refresh.isEmpty()&&android.os.SystemClock.elapsedRealtime()>=nextRefreshAttempt&&(!signedIn()||expiryElapsed-android.os.SystemClock.elapsedRealtime()<120000))refreshSession();}
     private void refreshSession(){
@@ -52,7 +83,7 @@ final class CloudAccount {
         });
     }
     private static final class SessionRejected extends IOException {}
-    private void clearSession(){main.removeCallbacks(refreshTask);auto=false;pending=null;main.removeCallbacks(scheduled);token="";refresh="";expectedOwner="";userId="";email="";expiryElapsed=0;vault.clear();}
+    private void clearSession(){resetPremium(false);main.removeCallbacks(refreshTask);auto=false;pending=null;main.removeCallbacks(scheduled);token="";refresh="";expectedOwner="";userId="";email="";expiryElapsed=0;vault.clear();}
     boolean canUseSession(){if(!signedIn()||busy)return false;if(expiryElapsed-android.os.SystemClock.elapsedRealtime()<30000){refreshSession();tell("Refreshing your sign-in. Try again when ready.");return false;}return true;}
     private boolean busy=false, auto=false, closed=false;
     private String pending=null;
@@ -81,11 +112,11 @@ final class CloudAccount {
         String id=u==null?"":u.optString("id","");
         long seconds=j.optLong("expires_in",0);
         if(access.isEmpty()||next.isEmpty()||!id.matches("[0-9a-fA-F-]{36}")||seconds<=0)throw new IOException("No valid account session returned");
-        token=access;refresh=next;expectedOwner=id;userId=id;email=u.optString("email",address);lastEmail=email;
+        if(fresh||!id.equals(userId)){resetPremium(true);}token=access;refresh=next;expectedOwner=id;userId=id;email=u.optString("email",address);lastEmail=email;
         expiryElapsed=android.os.SystemClock.elapsedRealtime()+Math.min(seconds,86400L)*1000L;nextRefreshAttempt=0;
         if(fresh){auto=false;pending=null;try{vault.save(refresh,id);}catch(Exception e){vault.clear();tell("Secure storage unavailable. Login will last only for this session.");}}
         verificationEmail="";recoveryFlow=false;status=fresh?"Signed in. Checking for previous backups.":"Secure session restored";
-        scheduleRefresh(Math.max(1000,expiryElapsed-android.os.SystemClock.elapsedRealtime()-120000));
+        scheduleRefresh(Math.max(1000,expiryElapsed-android.os.SystemClock.elapsedRealtime()-120000));checkPremium();
     }
     private final Runnable scheduled=()->{if(auto&&pending!=null&&!busy&&!closed){String data=pending;pending=null;upload(data,true);}};
     CloudAccount(NativeApp app){this.app=app;vault=new SessionVault(app.a);}
@@ -266,5 +297,5 @@ final class CloudAccount {
         auto=false;pending=null;main.removeCallbacks(scheduled);final String auth=token,id=userId;
         run(()->request("DELETE","/rest/v1/billnexa_backups?user_id=eq."+id,auth,null),raw->{status="Cloud backups deleted";tell(status);});
     });}
-    void close(){closed=true;auto=false;token="";userId="";email="";pending=null;main.removeCallbacksAndMessages(null);io.shutdown();}
+    void close(){closed=true;resetPremium(true);auto=false;token="";userId="";email="";pending=null;main.removeCallbacksAndMessages(null);io.shutdown();}
 }

@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
         else migrate();
     }
     private void launch(){
-        migrationFinished=true;stopMigration();root.removeAllViews();app=new NativeApp(this,store);root.addView(app,new FrameLayout.LayoutParams(-1,-1));app.show("home");app.startConnections();root.requestApplyInsets();
+        migrationFinished=true;stopMigration();root.removeAllViews();app=new NativeApp(this,store);root.addView(app,new FrameLayout.LayoutParams(-1,-1));AdBanner.accountAdGate(true);app.show("home");app.startConnections();root.requestApplyInsets();
     }
     private void stopMigration(){if(migration!=null){root.removeView(migration);migration.stopLoading();migration.destroy();migration=null;}}
     private void recovery(String message){

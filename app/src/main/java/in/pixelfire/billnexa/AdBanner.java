@@ -18,17 +18,20 @@ import com.startapp.sdk.adsbase.StartAppSDK;
 final class AdBanner {
     private static final String ID = "211789405";
     private static boolean initialized;
+    private static boolean accountBlocked=true;
+    private static final java.util.WeakHashMap<LinearLayout,Banner> activeSlots=new java.util.WeakHashMap<>();
+    static void accountAdGate(boolean blocked){accountBlocked=blocked;if(blocked){for(java.util.Map.Entry<LinearLayout,Banner> e:new java.util.ArrayList<>(activeSlots.entrySet())){try{e.getValue().hideBanner();e.getKey().setVisibility(View.GONE);}catch(RuntimeException ignored){}}activeSlots.clear();}}
     private static boolean attempted;
     private static java.lang.ref.WeakReference<AlertDialog> currentChoice=new java.lang.ref.WeakReference<>(null);
     private static String lastStatus="Not requested in this session";
-    static String status(Context c) { return allowed(c)?(BuildConfig.DEBUG?"Test mode · ":"Live mode · ")+lastStatus:prefs(c).contains("allowed")?"Privacy choice: advertising declined":"Privacy choice pending"; }
+    static String status(Context c) { if(accountBlocked)return "Ads paused · account status";return allowed(c)?(BuildConfig.DEBUG?"Test mode · ":"Live mode · ")+lastStatus:prefs(c).contains("allowed")?"Privacy choice: advertising declined":"Privacy choice pending"; }
     private static void status(String value){lastStatus=value;android.util.Log.d("BillNexaAds",value);}
     static boolean eligible(String screen){return java.util.Arrays.asList("home","invoices","customers","products","productstudio","inventory","reports","quotes","ledger","templates","ready").contains(screen);}
     private static final String POLICY = "https://www.start.io/policy/privacy-policy/";
     private static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("billnexa_ad_preferences", Context.MODE_PRIVATE);
     }
-    static boolean allowed(Context c) { return prefs(c).getBoolean("allowed", false); }
+    static boolean allowed(Context c) { return !accountBlocked&&prefs(c).getBoolean("allowed", false); }
     private static void set(Activity a, boolean allow) {
         if(!allow)status("Disabled by preference");else status("Waiting for a banner request");
         prefs(a).edit().putBoolean("allowed",allow).putLong("choice_time",System.currentTimeMillis()).apply();
@@ -75,7 +78,7 @@ final class AdBanner {
         currentChoice=new java.lang.ref.WeakReference<>(dialog);dialog.show();
     }
     // Inline, non-modal first-time choice. No SDK initialization until permission.
-    static boolean needsChoice(Context c){return !prefs(c).contains("allowed");}
+    static boolean needsChoice(Context c){return !accountBlocked&&!prefs(c).contains("allowed");}
     static void inlineChoice(Activity a,LinearLayout parent,Runnable refresh){
         if(!needsChoice(a))return;
         LinearLayout card=new LinearLayout(a);card.setOrientation(LinearLayout.VERTICAL);
@@ -119,10 +122,10 @@ final class AdBanner {
                     @Override public void onClick(View v){}
                 });
                 LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.gravity=Gravity.CENTER_HORIZONTAL;
-                slot.addView(banner,bp);parent.addView(slot,new LinearLayout.LayoutParams(-1,-2));
+                slot.addView(banner,bp);parent.addView(slot,new LinearLayout.LayoutParams(-1,-2));activeSlots.put(slot,banner);
                 slot.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
                     public void onViewAttachedToWindow(View v){}
-                    public void onViewDetachedFromWindow(View v){try{banner.hideBanner();}catch(RuntimeException ignored){}}
+                    public void onViewDetachedFromWindow(View v){activeSlots.remove(slot);try{banner.hideBanner();}catch(RuntimeException ignored){}}
                 });
             } catch(RuntimeException | LinkageError e){status("Banner unavailable");android.util.Log.w("BillNexaAds","Banner unavailable",e);}
         });

@@ -43,3 +43,6 @@ Use Start.io AUTOMATIC mode on alternating interstitial attempts (supports displ
 
 ## 4.0.11 non-blocking startup
 Remove startup modal ad privacy dialog. Inline Home notice offers equally styled Allow/Decline controls and policy link without blocking billing. Existing preferences retained; SDK stays off until affirmative choice; settings withdrawal remains. Signed preview built with existing release signing workflow. No store publication. Verify real device behavior and ad fill.
+
+## 4.0.12 membership preview
+Proposed INR 99 monthly / INR 799 yearly. Read-only owner entitlement RLS and security-invoker status RPC, service-only writes. All banner and completion interstitial requests blocked for confirmed Premium and during saved-session status uncertainty; attached banner slots hidden on activation. No purchase endpoint, payment provider, automatic renewal, webhook or test entitlements yet. Do not charge or publish as a working subscription. Test separate disposable users, expiration, offline, account switching, consent and all ad formats. Final provider merchant approval and signed checkout/webhook verification needed.
