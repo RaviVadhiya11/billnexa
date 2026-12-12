@@ -199,7 +199,7 @@ final class CloudAccount {
     void disableAuto(){auto=false;pending=null;main.removeCallbacks(scheduled);status="Automatic backup paused";changed();}
     void onCommit(String snapshot){if(auto&&signedIn()&&!closed){pending=snapshot;main.removeCallbacks(scheduled);main.postDelayed(scheduled,3000);}}
     void logout(){
-        if(busy)return;disableAuto();token="";userId="";email="";status="Signed out. Local data remains on this device.";changed();
+        if(busy)return;app.drive.disableAuto();disableAuto();token="";userId="";email="";status="Signed out. Local data remains on this device.";changed();
     }
     void deleteBackups(){if(!signedIn()||busy)return;app.confirm("Delete all cloud backups?","This removes all BillNexa cloud snapshots for "+email+". Local and Google Drive files remain. This does not delete your account.",()->{
         auto=false;pending=null;main.removeCallbacks(scheduled);final String auth=token,id=userId;
