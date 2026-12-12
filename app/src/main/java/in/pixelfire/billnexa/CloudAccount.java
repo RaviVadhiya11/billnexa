@@ -58,7 +58,14 @@ final class CloudAccount {
                 if(code==401)throw new IOException("Sign-in expired or credentials not accepted. Sign out and sign in again.");
                 if(code==429)throw new IOException("Too many requests. Try again later.");
                 if(code==403)throw new IOException("Cloud access not authorized.");
-                if(code==400||code==422)throw new IOException("Request not accepted. Check credentials or cloud configuration.");
+                if(code==400||code==422||code==500){
+                    String reason="";try(InputStream in=c.getErrorStream()){if(in!=null){JSONObject e=new JSONObject(NativeStore.read(in,16384));reason=e.optString("error_code",e.optString("code",""));}}catch(Exception ignored){}
+                    if("email_not_confirmed".equals(reason))throw new IOException("Email not verified. Open Verify email code or resend the code.");
+                    if("over_email_send_rate_limit".equals(reason))throw new IOException("Email rate limit reached. Try again later.");
+                    if("email_address_not_authorized".equals(reason))throw new IOException("Email service has not authorized this address.");
+                    if(code==500)throw new IOException("Email or cloud service error. Contact support.");
+                    throw new IOException("Request not accepted. Check credentials or verification code.");
+                }
                 throw new IOException("Cloud service unavailable (HTTP "+code+"). Local bills remain safe.");
             }
             try(InputStream in=c.getInputStream()){return NativeStore.read(in,12_000_000);}
@@ -73,12 +80,17 @@ final class CloudAccount {
             JSONObject j=new JSONObject(raw);JSONObject u=j.optJSONObject("user");
             String access=j.optString("access_token","");String id=u==null?"":u.optString("id","");
             if(access.isEmpty()||!id.matches("[0-9a-fA-F-]{36}")){
-                status=signup?"Check your email, verify your account, then sign in.":"No active session returned";tell(status);return;
+                status=signup?"Verification requested. Check Inbox and Spam, or use Resend code.":"No active session returned";tell(status);return;
             }
             token=access;userId=id;email=u.optString("email",address);auto=false;pending=null;
             status="Signed in. Checking for previous backups.";
             main.post(()->{if(!closed&&signedIn()&&!busy)lookup();});
         });
+    }
+    void resendVerification(String address){
+        if(busy||signedIn())return;
+        if(!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()){tell("Enter your account email");return;}
+        run(()->request("POST","/auth/v1/resend","",obj("email",address,"type","signup").toString()),raw->{status="Verification email requested. Check Inbox and Spam.";tell(status);});
     }
     void requestRecovery(String address){
         if(busy||signedIn())return;
