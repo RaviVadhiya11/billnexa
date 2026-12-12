@@ -23,6 +23,33 @@ final class CloudAccount {
     private final Runnable premiumTask=()->checkPremium();
     boolean isPremium(){return signedIn()&&premiumKnown&&premium;}
     String premiumStatus(){if(!signedIn())return "Sign in to check your membership";if(!premiumKnown)return "Checking membership · ads paused";return premium?"Premium active · "+premiumPlan+" · until "+premiumUntil:"Free plan";}
+    private boolean paypalBusy=false;
+    void paypalCheckout(String plan,boolean refreshOnly){
+        if(paypalBusy||!canUseSession())return;
+        final String auth=token,owner=userId;
+        paypalBusy=true;
+        tell(refreshOnly?"Checking PayPal membership":"Connecting securely to PayPal");
+        io.execute(()->{
+            String message="Could not verify PayPal. Try Refresh membership.";
+            String url="";
+            try{
+                JSONObject r=new JSONObject(request("POST","/functions/v1/billnexa-paypal-checkout",auth,obj("action",refreshOnly?"refresh":"start","plan",plan).toString()));
+                message=r.optString("message",r.optBoolean("active")?"Payment verified. Refreshing Premium.":"No verified active payment yet.");
+                url=r.optString("approval_url","");
+            }catch(Exception ignored){}
+            final String text=message,link=url;
+            main.post(()->{
+                paypalBusy=false;
+                if(closed||!owner.equals(userId))return;
+                tell(text);
+                if(!refreshOnly&&!link.isEmpty()){
+                    android.net.Uri u=android.net.Uri.parse(link);
+                    if("https".equals(u.getScheme())&&("www.paypal.com".equals(u.getHost())||"paypal.com".equals(u.getHost()))&&u.getUserInfo()==null)app.a.openExternal(link);
+                }
+                checkPremium();
+            });
+        });
+    }
     void checkPayPalSetup(){
         if(!canUseSession())return;
         final String auth=token,owner=userId;

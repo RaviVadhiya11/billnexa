@@ -124,7 +124,7 @@ final class NativeWorkspace extends LinearLayout {
     private void addArrow(LinearLayout r){TextView t=text("›",25,0xff956315,true);r.addView(t,new LayoutParams(dp(22),LayoutParams.WRAP_CONTENT));}
     private void settings(){
         heading(body,"Settings","Manage your business, privacy and app preferences.");
-        LinearLayout c=card(body);surface(c,0xff17365c,16,0);add(c,text(data.optString("business").isEmpty()?"Your business":data.optString("business"),21,WHITE,true));gap(c,5);add(c,text("BillNexa · Version 4.0.14 preview",13,GOLD,false));
+        LinearLayout c=card(body);surface(c,0xff17365c,16,0);add(c,text(data.optString("business").isEmpty()?"Your business":data.optString("business"),21,WHITE,true));gap(c,5);add(c,text("BillNexa · Version 4.0.15 preview",13,GOLD,false));
         settingsGroup("Business",new String[][]{{"Template Studio","3 free · 27 Premium designs","templates"},{"Business profile","Shop name, logo and GSTIN","profile"},{"Saved signature","Draw or upload JPG / PNG signature","signature"},{"Inventory & stock","Product quantities","inventory"},{"Sales reports","Business performance","reports"},{"Quotations","Create estimates","quotes"},{"Customer ledger","Outstanding balances","ledger"}});
         LinearLayout ads=card(body);section(ads,"Advertising privacy");add(ads,text("Manage privacy choices for automatic banners and occasional display or video advertisements.",13,MUTED,false));gap(ads,5);if(BuildConfig.DEBUG)add(ads,text(AdBanner.status(activity),12,MUTED,false));gap(ads,8);add(ads,button("Privacy choices",false,()->actions.run("adPrivacy()")));
         settingsGroup("Membership",new String[][]{{"BillNexa Premium","Unlimited billing · Print · Drive · Ad-free","premium"}});
