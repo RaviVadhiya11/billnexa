@@ -63,7 +63,7 @@ jobs:
           path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
       - name: Build signed distribution APK and AAB
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed_release }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.signed_release) || (github.event_name == 'push' && github.ref == 'refs/heads/billnexa-cloud-backup-v4' && contains(github.event.head_commit.message, '[signed-preview]')) }}
         shell: bash
         env:
           BILLNEXA_KEYSTORE_BASE64: ${{ secrets.BILLNEXA_KEYSTORE_BASE64 }}
@@ -100,13 +100,13 @@ jobs:
           sha256sum app/build/outputs/apk/release/app-release.apk > app/build/outputs/apk/release/app-release.apk.sha256
           jarsigner -verify app/build/outputs/bundle/release/app-release.aab
       - uses: actions/upload-artifact@v4
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed_release }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.signed_release) || (github.event_name == 'push' && github.ref == 'refs/heads/billnexa-cloud-backup-v4' && contains(github.event.head_commit.message, '[signed-preview]')) }}
         with:
           name: BillNexa-signed-Play-AAB
           path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed_release }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.signed_release) || (github.event_name == 'push' && github.ref == 'refs/heads/billnexa-cloud-backup-v4' && contains(github.event.head_commit.message, '[signed-preview]')) }}
         with:
           name: BillNexa-signed-distribution-APK
           path: |
