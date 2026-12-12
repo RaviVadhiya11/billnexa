@@ -76,7 +76,8 @@ Deno.serve(async(req)=>{
   if(action!=="start"||!["monthly","yearly"].includes(body.plan))return reply({error:"invalid_request"},400);
   if(env("PAYPAL_CHECKOUT_ENABLED")!=="true")return reply({message:"PayPal checkout is not enabled yet. No payment was started."});
   const check=await fetch(env("SUPABASE_URL")+"/functions/v1/billnexa-paypal-status",{method:"POST",headers:{Authorization:auth,apikey:env("SUPABASE_ANON_KEY"),"Content-Type":"application/json"},body:"{}",signal:AbortSignal.timeout(45000)});
-  if(!check.ok||!(await check.json()).ready)return reply({message:"PayPal configuration verification failed. No payment was started."});
+  const config=check.ok?await check.json():null;
+  if(!config?.ready)return reply({message:"PayPal setup incomplete. No payment was started.",diagnostic:config?.message||("Configuration check HTTP "+check.status),monthly_detail:config?.monthly_detail,yearly_detail:config?.yearly_detail,webhook_detail:config?.webhook_detail,missing:config?.missing});
   const token=await ppToken();
   if(row?.provider_id){
    const info=await reconcile(row,token);

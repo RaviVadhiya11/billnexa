@@ -10,3 +10,6 @@ Deployed authenticated checkout handler with server-selected plans, account-boun
 
 ## 4.0.16
 Native navy/gold Premium modal, selectable plans, usage bar, restore/manage and explicit recurring payment confirmation. Locked tools open the same popup without discarding draft. PayPal diagnostics show missing configuration names and live checkout status. PAYPAL_CHECKOUT_ENABLED remains controlled by server secret; do not activate public purchases before provider and lifecycle tests. No secrets in APK.
+
+## 4.0.17
+Retain selected plan during in-app login, signup and email verification, reopen same plan after success (no automatic purchase), return from cancelled sign-in, and restore plan popup on checkout error. Suppress automatic cloud backup prompt during subscription sign-in. Detailed server diagnostics for plan lookup, pricing, webhook URL/events, authentication and configuration. Live verification remains mandatory; no credentials or payment execution verified here. Test fresh signup/OTP, account login, cancel/back, both plans and failed checkout on device. Plan selection retained in current app process, not across process death.

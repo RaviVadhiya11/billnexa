@@ -35,6 +35,7 @@ final class CloudAccount {
             try{
                 JSONObject r=new JSONObject(request("POST","/functions/v1/billnexa-paypal-checkout",auth,obj("action",refreshOnly?"refresh":"start","plan",plan).toString()));
                 message=r.optString("message",r.optBoolean("active")?"Payment verified. Refreshing Premium.":"No verified active payment yet.");
+                for(String key:new String[]{"diagnostic","monthly_detail","yearly_detail","webhook_detail","missing"})if(r.has(key)&&!r.isNull(key))message+="\n"+key.replace("_"," ")+": "+r.optString(key);
                 url=r.optString("approval_url","");
             }catch(Exception ignored){}
             final String text=message,link=url;
@@ -42,10 +43,12 @@ final class CloudAccount {
                 paypalBusy=false;
                 if(closed||!owner.equals(userId))return;
                 tell(text);
+                boolean opened=false;
                 if(!refreshOnly&&!link.isEmpty()){
                     android.net.Uri u=android.net.Uri.parse(link);
-                    if("https".equals(u.getScheme())&&("www.paypal.com".equals(u.getHost())||"paypal.com".equals(u.getHost()))&&u.getUserInfo()==null)app.a.openExternal(link);
+                    if("https".equals(u.getScheme())&&("www.paypal.com".equals(u.getHost())||"paypal.com".equals(u.getHost()))&&u.getUserInfo()==null){app.a.openExternal(link);opened=true;}
                 }
+                app.paypalResult(plan,text,refreshOnly,opened);
                 checkPremium();
             });
         });
@@ -60,7 +63,7 @@ final class CloudAccount {
                 message=r.optString("message",message);
                 if(r.has("missing"))message+="\nMissing configuration: "+r.optJSONArray("missing");
                 if(r.has("checkout_enabled"))message+="\nLive checkout: "+(r.optBoolean("checkout_enabled")?"Enabled":"Disabled");
-                if(r.has("monthly"))message+="\nMonthly plan: "+(r.optBoolean("monthly")?"Verified":"Not verified")+"\nYearly plan: "+(r.optBoolean("yearly")?"Verified":"Not verified")+"\nWebhook: "+(r.optBoolean("webhook")?"Verified":"Not verified");
+                if(r.has("monthly"))message+="\nMonthly plan: "+r.optString("monthly_detail",r.optBoolean("monthly")?"Verified":"Not verified")+"\nYearly plan: "+r.optString("yearly_detail",r.optBoolean("yearly")?"Verified":"Not verified")+"\nWebhook: "+r.optString("webhook_detail",r.optBoolean("webhook")?"Verified":"Not verified");
             }catch(Exception ignored){}
             final String result=message;
             main.post(()->{if(!closed&&owner.equals(userId))new android.app.AlertDialog.Builder(app.a).setTitle("PayPal connection").setMessage(result).setPositiveButton("OK",null).show();});
@@ -148,7 +151,7 @@ final class CloudAccount {
     }
     private void acceptSession(JSONObject j,String address)throws Exception{
         applySession(j,address,true);
-        main.post(()->{if(!closed&&signedIn()&&!busy)lookup();});
+        if(!app.resumePremiumAfterAuth())main.post(()->{if(!closed&&signedIn()&&!busy)lookup();});
     }
     private void applySession(JSONObject j,String address,boolean fresh)throws Exception{
         JSONObject u=j.optJSONObject("user");String access=j.optString("access_token",""),next=j.optString("refresh_token","");

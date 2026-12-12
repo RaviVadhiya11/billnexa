@@ -54,7 +54,7 @@ final class NativeApp extends LinearLayout {
     void bindNumber(LinearLayout l,String label,JSONObject o,String k){EditText e=field(l,label,quantity(n(o,k)),NUM);watch(e,v->{try{double d=Double.parseDouble(v);if(finite(d))put(o,k,d);else put(o,k,-1);}catch(Exception ex){put(o,k,v.isEmpty()?0:-1);}});}
     void select(LinearLayout l,String title,String[] labels,String[] values,String current,Sink fn){label(l,title);Spinner s=new Spinner(a);s.setAdapter(new ArrayAdapter<>(a,android.R.layout.simple_spinner_dropdown_item,labels));int index=Arrays.asList(values).indexOf(current);s.setSelection(Math.max(0,index));s.setMinimumHeight(dp(48));add(l,s);gap(l,8);s.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> p){}public void onItemSelected(AdapterView<?> p,View v,int pos,long id){fn.accept(values[pos]);}});}
     void keyboard(boolean shown){workspace.keyboardVisible(shown);if(nav!=null)nav.setVisibility(shown?GONE:VISIBLE);}
-    void navigate(String target){if("premium".equals(target)){premiumPopup("");return;}if(editing&&!"edit".equals(target)){confirm("Discard draft?","Unsaved changes will be lost.",()->{editing=false;draft=null;show(target);});}else show(target);}
+    void navigate(String target){if(premiumAuthPending&&!"cloudaccount".equals(target)&&!"premium".equals(target)){premiumAuthPending=false;}if("premium".equals(target)){premiumPopup("");return;}if(editing&&!"edit".equals(target)){confirm("Discard draft?","Unsaved changes will be lost.",()->{editing=false;draft=null;show(target);});}else show(target);}
     void command(String c){if(c.equals("cloudPopup()")){if(cloud.signedIn())navigate("cloudaccount");else accountPopup();}else if(c.equals("currencySettings()"))navigate("currencysettings");else if(c.equals("adPrivacy()"))AdBanner.preferences(a,()->show("settings"));else if(c.equals("newInvoice()"))newBill("standard");else if(c.equals("openDeveloperProfile()"))a.openExternal("https://www.instagram.com/ravivadhiya_07?cnvx=MXc4djRqZmxlb2R3OQ==");else if(c.startsWith("go(")||c.startsWith("openInvoice(")){try{String arg=(String)new JSONTokener(c.substring(c.indexOf('(')+1,c.length()-1)).nextValue();if(c.startsWith("go("))navigate(arg);else open(arg);}catch(Exception e){error(e);}}}
     JSONObject snapshot(String target){JSONObject out=obj("screen",target,"business",str(sub(db(),"business"),"name"),"currency",workspaceCurrency(),"signedIn",cloud.signedIn(),"premium",cloud.isPremium(),"remainingBills",dailyLimit.remaining());JSONArray list=new JSONArray();double sales=0,paid=0,due=0;Map<String,JSONObject> groups=new LinkedHashMap<>();JSONArray all=arr(db(),"invoices");for(int j=all.length()-1;j>=0;j--){JSONObject i=all.optJSONObject(j);if(quote(i))continue;Totals t=new Totals(i);boolean same=workspaceCurrency().equals(NativeStore.currency(i));if(same){sales+=t.total;paid+=t.paid;due+=t.due;}JSONObject c=sub(i,"customer");if(!"home".equals(target)||list.length()<5)list.put(obj("id",str(i,"id"),"number",str(i,"number"),"customer",str(c,"name"),"date",str(i,"date"),"status",t.status(),"total",billMoney(i,t.total)));if(!same)continue;String key=NativeStore.row(str(c,"name").toLowerCase(Locale.ROOT),str(c,"phone"),str(c,"gstin")).toString();JSONObject g=groups.get(key);if(g==null){g=obj("name",str(c,"name"),"phone",str(c,"phone"),"gstin",str(c,"gstin"),"address",str(c,"address"),"last",str(i,"date"),"count",0,"salesNumber",0,"paidNumber",0,"dueNumber",0);groups.put(key,g);}put(g,"count",g.optInt("count")+1);put(g,"salesNumber",n(g,"salesNumber")+t.total);put(g,"paidNumber",n(g,"paidNumber")+t.paid);put(g,"dueNumber",n(g,"dueNumber")+t.due);}
         int count=0,todayCount=0,unpaidCount=0;double todaySales=0;String dateToday=today();for(int j=0;j<all.length();j++){JSONObject i=all.optJSONObject(j);if(quote(i)||!workspaceCurrency().equals(NativeStore.currency(i)))continue;count++;Totals t=new Totals(i);if(t.due>0)unpaidCount++;if(dateToday.equals(str(i,"date"))){todayCount++;todaySales+=t.total;}}put(out,"todaySales",money(todaySales));put(out,"todayCount",todayCount);put(out,"unpaidCount",unpaidCount);
@@ -241,7 +241,7 @@ final class NativeApp extends LinearLayout {
     void chooseBillCurrency(){if(arr(draft,"items").length()>0||n(draft,"paid")>0){a.tell("Choose the currency before adding items or payments. Existing values cannot be converted automatically.");return;}new AlertDialog.Builder(a).setTitle("Invoice currency").setItems(currencyLabels(),(d,w)->{put(draft,"currency",CURRENCIES[w]);show("edit");}).show();}
     void accountPopup(){accountPopup(false,cloud.lastEmail());}
     void accountPopup(boolean signup,String initialEmail){
-        if(!CloudAccount.configured()||cloud.busy()||cloud.awaitingCode()){navigate("cloudaccount");return;}
+        if(!CloudAccount.configured()||cloud.busy()||cloud.awaitingCode()){authAccountPage();return;}
         LinearLayout form=col();form.setPadding(dp(20),dp(16),dp(20),dp(16));
         LinearLayout hero=col();hero.setPadding(dp(18),dp(20),dp(18),dp(20));bg(hero,NAVY,20);
         TextView brand=txt("BILLNEXA  ·  CLOUD",14,GOLD,true);brand.setGravity(Gravity.CENTER);add(hero,brand);gap(hero,8);
@@ -265,19 +265,20 @@ final class NativeApp extends LinearLayout {
             if(!android.util.Patterns.EMAIL_ADDRESS.matcher(e).matches()){email.setError("Enter a valid email address");return;}
             if(p.length()<8){password.setError("Use at least 8 characters");return;}
             if(repeat!=null&&!p.equals(repeat.getText().toString())){repeat.setError("Passwords do not match");return;}
-            dialog.dismiss();navigate("cloudaccount");cloud.login(e,p,signup);
+            dialog.dismiss();authAccountPage();cloud.login(e,p,signup);
         });
         if(!signup)btn(form,"Forgot password?",false,()->{
             String e=val(email);if(!android.util.Patterns.EMAIL_ADDRESS.matcher(e).matches()){email.setError("Enter your account email first");return;}
-            dialog.dismiss();navigate("cloudaccount");cloud.openCode(e,true);cloud.requestRecovery(e);
+            dialog.dismiss();authAccountPage();cloud.openCode(e,true);cloud.requestRecovery(e);
         });
         btn(form,"Already received a verification code?",false,()->{
             String e=val(email);if(!android.util.Patterns.EMAIL_ADDRESS.matcher(e).matches()){email.setError("Enter your account email first");return;}
-            dialog.dismiss();navigate("cloudaccount");cloudCodeDialog(false,e);
+            dialog.dismiss();authAccountPage();cloudCodeDialog(false,e);
         });
-        btn(form,"Continue offline",false,dialog::dismiss);
+        btn(form,premiumAuthPending?"Back to plans":"Continue offline",false,()->{dialog.dismiss();cancelPremiumAuth();});
+        dialog.setOnCancelListener(x->cancelPremiumAuth());
         add(form,txt("Cloud backup is optional. Your local bills stay on this device unless you restore or delete them.",12,MUTED,false));
-        btn(form,"Privacy Policy",false,()->{dialog.dismiss();navigate("privacy");});dialog.show();
+        btn(form,"Privacy Policy",false,()->{premiumAuthPending=false;dialog.dismiss();navigate("privacy");});dialog.show();
     }
     void driveSettings(){
         title("Google Drive Studio","Your bills, safely backed up");
@@ -296,7 +297,7 @@ final class NativeApp extends LinearLayout {
         btn(body,"Manage Google permissions",false,()->a.openExternal("https://myaccount.google.com/connections"));
         btn(body,"Manual backup / restore",false,()->show("backupsettings"));
     }
-    void cloudAccount(){title("BillNexa Cloud","Secure account · Billing workspace");LinearLayout hero=card(body);bg(hero,NAVY,18);add(hero,txt("BILLNEXA  ·  CLOUD",13,GOLD,true));add(hero,txt("Your bills. Your account.",24,WHITE,true));add(hero,txt("Recover saved records after reinstalling BillNexa.",14,0xffd9e4f6,false));LinearLayout c=card(body);add(c,txt(cloud.description(),14,INK,true));if(!CloudAccount.configured()){add(c,txt("Cloud service is not configured in this build. Use Drive backup until it is available.",14,MUTED,false));btn(c,"Drive backup",true,()->show("backupsettings"));return;}if(cloud.busy()){add(c,txt("Cloud request in progress…",14,MUTED,false));return;}if(cloud.awaitingCode()){verificationPanel(c);btn(body,"Privacy Policy",false,()->show("privacy"));return;}if(!cloud.signedIn()){EditText email=field(c,"Email address",cloud.lastEmail(),TEXT|android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS),pass=field(c,"Password","",TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);pass.setSingleLine(true);add(c,txt("Use your verified email. Passwords are not stored. Your encrypted session can restore sign-in after reopening.",12,MUTED,false));btn(c,"Login",true,()->cloud.login(val(email),pass.getText().toString(),false));btn(c,"Create account",false,()->accountPopup(true,val(email)));btn(c,"Verify email code",false,()->cloudCodeDialog(false,val(email)));btn(c,"Forgot password?",false,()->{String address=val(email);cloud.openCode(address,true);if(cloud.awaitingCode()&&cloud.recovering())cloud.requestRecovery(address);});btn(c,"Continue offline",false,()->show("home"));}else{btn(c,"Backup now",true,()->cloud.manualBackup());btn(c,"Restore latest backup",false,()->cloud.restore());btn(c,cloud.automatic()?"Pause automatic backup":"Enable automatic backup",false,()->{if(cloud.automatic())cloud.disableAuto();else cloud.enableAuto();});add(c,txt("Backup copies are not real-time multi-device sync. The latest saved snapshot can replace this device after confirmation. Automatic backup stops when the session ends.",12,MUTED,false));btn(c,"Sign out",false,()->confirm("Sign out?","Local bills stay on this device; the saved login is removed and automatic backups stop.",()->cloud.logout()));btn(c,"Delete my cloud backups",false,()->cloud.deleteBackups());btn(c,"Delete my cloud account",false,this::deleteAccountDialog);}btn(body,"Privacy Policy",false,()->show("privacy"));}
+    void cloudAccount(){title("BillNexa Cloud","Secure account · Billing workspace");LinearLayout hero=card(body);bg(hero,NAVY,18);add(hero,txt("BILLNEXA  ·  CLOUD",13,GOLD,true));add(hero,txt("Your bills. Your account.",24,WHITE,true));add(hero,txt("Recover saved records after reinstalling BillNexa.",14,0xffd9e4f6,false));LinearLayout c=card(body);add(c,txt(cloud.description(),14,INK,true));if(!CloudAccount.configured()){add(c,txt("Cloud service is not configured in this build. Use Drive backup until it is available.",14,MUTED,false));btn(c,"Drive backup",true,()->show("backupsettings"));return;}if(cloud.busy()){add(c,txt("Cloud request in progress…",14,MUTED,false));return;}if(cloud.awaitingCode()){verificationPanel(c);btn(body,"Privacy Policy",false,()->show("privacy"));return;}if(!cloud.signedIn()){EditText email=field(c,"Email address",cloud.lastEmail(),TEXT|android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS),pass=field(c,"Password","",TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);pass.setSingleLine(true);add(c,txt("Use your verified email. Passwords are not stored. Your encrypted session can restore sign-in after reopening.",12,MUTED,false));btn(c,"Login",true,()->cloud.login(val(email),pass.getText().toString(),false));btn(c,"Create account",false,()->accountPopup(true,val(email)));btn(c,"Verify email code",false,()->cloudCodeDialog(false,val(email)));btn(c,"Forgot password?",false,()->{String address=val(email);cloud.openCode(address,true);if(cloud.awaitingCode()&&cloud.recovering())cloud.requestRecovery(address);});btn(c,premiumAuthPending?"Back to plans":"Continue offline",false,()->{if(premiumAuthPending)cancelPremiumAuth();else show("home");});}else{btn(c,"Backup now",true,()->cloud.manualBackup());btn(c,"Restore latest backup",false,()->cloud.restore());btn(c,cloud.automatic()?"Pause automatic backup":"Enable automatic backup",false,()->{if(cloud.automatic())cloud.disableAuto();else cloud.enableAuto();});add(c,txt("Backup copies are not real-time multi-device sync. The latest saved snapshot can replace this device after confirmation. Automatic backup stops when the session ends.",12,MUTED,false));btn(c,"Sign out",false,()->confirm("Sign out?","Local bills stay on this device; the saved login is removed and automatic backups stop.",()->cloud.logout()));btn(c,"Delete my cloud backups",false,()->cloud.deleteBackups());btn(c,"Delete my cloud account",false,this::deleteAccountDialog);}btn(body,"Privacy Policy",false,()->show("privacy"));}
     void cloudCodeDialog(boolean recovery,String initialEmail){
         cloud.openCode(initialEmail,recovery);
     }
@@ -346,7 +347,7 @@ final class NativeApp extends LinearLayout {
         resend.post(countdown);
         add(c,txt("Didn't receive it? Check Inbox and Spam. Never share your security code.",13,MUTED,false));gap(c,8);
         btn(c,"Change email / Back to login",false,()->{cloud.cancelCode();accountPopup(false,cloud.lastEmail());});
-        btn(c,"Continue offline",false,()->show("home"));
+        btn(c,premiumAuthPending?"Back to plans":"Continue offline",false,()->{if(premiumAuthPending)cancelPremiumAuth();else show("home");});
     }
     void deleteAccountDialog(){
         if(!cloud.canUseSession())return;
@@ -379,6 +380,32 @@ final class NativeApp extends LinearLayout {
         if(!editing&&("premium".equals(screen)||"cloudaccount".equals(screen)||"drivesettings".equals(screen)||AdBanner.eligible(screen)||"settings".equals(screen)))show(screen);
     }
     private android.app.Dialog premiumDialog;
+    private boolean premiumYearly=true,premiumAuthPending=false;
+    private String premiumAuthOrigin="home",premiumAuthReason="";
+    private void openPremiumAuth(String reason){
+        premiumAuthPending=true;premiumAuthOrigin=screen;premiumAuthReason=reason==null?"":reason;
+        accountPopup();
+    }
+    private void cancelPremiumAuth(){
+        if(!premiumAuthPending)return;
+        premiumAuthPending=false;String origin=premiumAuthOrigin;
+        if("cloudaccount".equals(screen))show(origin);
+        premiumPopup(premiumAuthReason);
+    }
+    void authAccountPage(){if(premiumAuthPending)show("cloudaccount");else navigate("cloudaccount");}
+    boolean resumePremiumAfterAuth(){
+        if(!premiumAuthPending||!cloud.signedIn())return false;
+        premiumAuthPending=false;
+        if("cloudaccount".equals(screen))show(premiumAuthOrigin);
+        post(()->premiumPopup(premiumAuthReason.isEmpty()?"You're signed in. Continue with your selected plan.":premiumAuthReason));
+        return true;
+    }
+    void paypalResult(String plan,String message,boolean refreshOnly,boolean opened){
+        if(refreshOnly||opened)return;
+        if("monthly".equals(plan)||"yearly".equals(plan))premiumYearly="yearly".equals(plan);
+        if(premiumDialog==null||!premiumDialog.isShowing())premiumPopup("");
+        new AlertDialog.Builder(a).setTitle("PayPal checkout").setMessage(message).setPositiveButton("OK",null).show();
+    }
     private void premiumText(LinearLayout parent,String value,int size,int color,boolean bold){add(parent,txt(value,size,color,bold));}
     private void premiumOutline(View v,boolean selected){
         GradientDrawable shape=new GradientDrawable();shape.setColor(selected?0xff223e62:0xff142741);shape.setCornerRadius(dp(16));shape.setStroke(dp(selected?2:1),selected?GOLD:0xff41536e);v.setBackground(shape);
@@ -400,7 +427,7 @@ final class NativeApp extends LinearLayout {
         gap(content,12);
         for(String benefit:new String[]{"Unlimited bills & quotations","Google Drive and automatic backup","Print A4 · 30 professional templates","No banner or full-screen ads"}){LinearLayout line=row();TextView tick=txt("✓",18,GOLD,true);line.addView(tick,new LayoutParams(dp(30),-2));weight(line,txt(benefit,14,WHITE,true));add(content,line);}
         gap(content,12);
-        final boolean[] yearly={true};
+        final boolean[] yearly={premiumYearly};
         TextView cta=button(cloud.isPremium()?"Refresh membership":"Continue with PayPal  ·  $14.99/year",true,()->{});
         if(!cloud.isPremium()){
             premiumText(content,"CHOOSE YOUR MEMBERSHIP",12,GOLD,true);gap(content,6);
@@ -410,17 +437,17 @@ final class NativeApp extends LinearLayout {
             premiumText(annual,"YEARLY · SAVE 37%",11,GOLD,true);premiumText(annual,"$14.99",25,WHITE,true);premiumText(annual,"Every year",12,0xffbdcee5,false);
             weight(plans,monthly);gap(plans,8);weight(plans,annual);add(content,plans);
             Runnable select=()->{premiumOutline(monthly,!yearly[0]);premiumOutline(annual,yearly[0]);monthly.setSelected(!yearly[0]);annual.setSelected(yearly[0]);cta.setText(cloud.signedIn()?(yearly[0]?"Continue with PayPal · $14.99/year":"Continue with PayPal · $1.99/month"):"Sign in to continue");};
-            monthly.setFocusable(true);annual.setFocusable(true);monthly.setContentDescription("Monthly 1.99 US dollars");annual.setContentDescription("Yearly 14.99 US dollars");monthly.setOnClickListener(v->{yearly[0]=false;select.run();});annual.setOnClickListener(v->{yearly[0]=true;select.run();});select.run();
+            monthly.setFocusable(true);annual.setFocusable(true);monthly.setContentDescription("Monthly 1.99 US dollars");annual.setContentDescription("Yearly 14.99 US dollars");monthly.setOnClickListener(v->{yearly[0]=false;premiumYearly=false;select.run();});annual.setOnClickListener(v->{yearly[0]=true;premiumYearly=true;select.run();});select.run();
             gap(content,8);premiumText(content,"Automatically renews until cancelled. International PayPal payments only; Indian domestic payments unavailable.",12,0xffbdcee5,false);
         }
         gap(content,10);
-        btn(content,"Restore / refresh membership",false,()->{if(!cloud.signedIn()){d.dismiss();accountPopup();}else cloud.paypalCheckout("",true);});
+        btn(content,"Restore / refresh membership",false,()->{if(!cloud.signedIn()){d.dismiss();openPremiumAuth(reason);}else cloud.paypalCheckout("",true);});
         btn(content,"Manage or cancel subscription",false,()->a.openExternal("https://www.paypal.com/myaccount/autopay/"));
-        btn(content,"Check PayPal connection",false,()->{if(!cloud.signedIn()){d.dismiss();accountPopup();}else cloud.checkPayPalSetup();});
+        btn(content,"Check PayPal connection",false,()->{if(!cloud.signedIn()){d.dismiss();openPremiumAuth(reason);}else cloud.checkPayPalSetup();});
         pair(content,"Terms",()->{d.dismiss();navigate("terms");},"Privacy",()->{d.dismiss();navigate("privacy");});
         gap(root,8);add(root,cta);
         cta.setOnClickListener(v->{
-            if(!cloud.signedIn()){d.dismiss();accountPopup();return;}
+            if(!cloud.signedIn()){premiumYearly=yearly[0];d.dismiss();openPremiumAuth(reason);return;}
             if(cloud.isPremium()){cloud.paypalCheckout("",true);return;}
             String plan=yearly[0]?"yearly":"monthly",amount=yearly[0]?"US$14.99 every year":"US$1.99 every month";
             confirm("Confirm membership",amount+" until cancelled. International payments only. Review the final terms in PayPal.",()->{d.dismiss();cloud.paypalCheckout(plan,false);});
@@ -447,8 +474,8 @@ final class NativeApp extends LinearLayout {
     void dataControls(){title("Privacy & data controls","Local records are stored on this device.");btn(body,"Export backup",false,()->a.saveNativeBackup(db().toString()));if(rescueFile().exists()){btn(body,"Recover records before last restore",false,()->safe(()->{try(java.io.FileInputStream in=new java.io.FileInputStream(rescueFile())){restore(NativeStore.read(in,40_000_000));}}));btn(body,"Delete local recovery copy",false,()->confirm("Delete recovery copy?","The current local records are not changed.",()->{new android.util.AtomicFile(rescueFile()).delete();show("datacontrols");}));}btn(body,"Cloud account / account deletion",false,()->show("cloudaccount"));btn(body,"Delete all local data",true,()->confirm("Permanently delete all data?","Business, customer, product, invoice and signature data will be removed. Exported copies remain.",()->safe(()->{if(cloud.busy()||drive.busy()){a.tell("Finish pending backup operations first");return;}cloud.disableAuto();drive.disableAuto();store.commit(empty());new android.util.AtomicFile(rescueFile()).delete();a.clearLegacyAndExports();editing=false;draft=null;show("home");})));btn(body,"Privacy Policy",false,()->show("privacy"));}
     void policy(String title,String file){title(title,"BillNexa · Offline information");safe(()->{try(java.io.InputStream in=a.getAssets().open(file)){add(card(body),txt(read(in,200000),15,INK,false));}});}
     void support(){title("Contact Support","PixelFire Studio");btn(body,"Email support",true,()->a.openExternal("mailto:business@pixelfirestudio.in?subject=BillNexa%20Support"));btn(body,"Copy email",false,()->{android.content.ClipboardManager m=(android.content.ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);if(m!=null)m.setPrimaryClip(ClipData.newPlainText("Support","business@pixelfirestudio.in"));a.tell("Email copied");});add(body,txt("business@pixelfirestudio.in\nDo not include sensitive customer records.",14,MUTED,false));}
-    void about(){title("About BillNexa","Version 4.0.16 · Development preview");add(card(body),txt("PixelFire Studio\nOffline billing, stock, reports, quotations and PDF/JPG exports.\nOptional Cloud account and Google Drive backup. No payment processing. Optional Start.io banners and occasional full-screen display or video ads require internet. Tax compliance must be verified independently.",15,INK,false));btn(body,"Privacy Policy",false,()->show("privacy"));btn(body,"Terms of Use",false,()->show("terms"));}
-    void back(){if(editing)navigate("home");else if(!"home".equals(screen))show("home");else a.finish();}
+    void about(){title("About BillNexa","Version 4.0.17 · Development preview");add(card(body),txt("PixelFire Studio\nOffline billing, stock, reports, quotations and PDF/JPG exports.\nOptional Cloud account and Google Drive backup. No payment processing. Optional Start.io banners and occasional full-screen display or video ads require internet. Tax compliance must be verified independently.",15,INK,false));btn(body,"Privacy Policy",false,()->show("privacy"));btn(body,"Terms of Use",false,()->show("terms"));}
+    void back(){if(premiumAuthPending&&"cloudaccount".equals(screen)&&!cloud.busy()){cancelPremiumAuth();return;}if(editing)navigate("home");else if(!"home".equals(screen))show("home");else a.finish();}
     static final class SignaturePad extends View {
         JSONArray strokes=new JSONArray();JSONArray current;final boolean draw;final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
         SignaturePad(Context c,JSONArray initial,boolean canDraw){super(c);draw=canDraw;replace(initial);setContentDescription("Handwritten signature");pen.setColor(0xff152d55);pen.setStrokeWidth(4.5f);pen.setStrokeCap(Paint.Cap.ROUND);pen.setStrokeJoin(Paint.Join.ROUND);pen.setStyle(Paint.Style.STROKE);setBackgroundColor(0xfffffdf7);}
