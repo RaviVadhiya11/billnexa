@@ -23,6 +23,20 @@ final class CloudAccount {
     private final Runnable premiumTask=()->checkPremium();
     boolean isPremium(){return signedIn()&&premiumKnown&&premium;}
     String premiumStatus(){if(!signedIn())return "Sign in to check your membership";if(!premiumKnown)return "Checking membership · ads paused";return premium?"Premium active · "+premiumPlan+" · until "+premiumUntil:"Free plan";}
+    void checkPayPalSetup(){
+        if(!canUseSession())return;
+        final String auth=token,owner=userId;
+        io.execute(()->{
+            String message="Unable to check PayPal setup.";
+            try{
+                JSONObject r=new JSONObject(request("POST","/functions/v1/billnexa-paypal-status",auth,"{}"));
+                message=r.optString("message",message);
+                if(r.has("monthly"))message+="\nMonthly plan: "+(r.optBoolean("monthly")?"Verified":"Not verified")+"\nYearly plan: "+(r.optBoolean("yearly")?"Verified":"Not verified")+"\nWebhook: "+(r.optBoolean("webhook")?"Verified":"Not verified");
+            }catch(Exception ignored){}
+            final String result=message;
+            main.post(()->{if(!closed&&owner.equals(userId))tell(result);});
+        });
+    }
     void checkPremium(){
         if(closed||!signedIn()||premiumChecking)return;
         final String auth=token,owner=userId;final int generation=++premiumGeneration;
