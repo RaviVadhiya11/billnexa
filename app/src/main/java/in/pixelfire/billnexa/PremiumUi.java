@@ -16,7 +16,7 @@ final class PremiumUi {
         StateListDrawable states=new StateListDrawable();
         states.addState(new int[]{-android.R.attr.state_enabled},shape(v,0xffdce2eb,radius,0));
         states.addState(new int[]{android.R.attr.state_focused},shape(v,color,radius,0xffb18436));
-        states.addState(new int[]{},shape(v,color,radius,0));
+        states.addState(new int[]{},color==GOLD?StudioDesign.gradient(v.getContext(),radius,0xffffdf8b,GOLD):shape(v,color,radius,0));
         v.setBackground(new RippleDrawable(ColorStateList.valueOf(color==NAVY?0x44ffffff:0x3007162e),states,null));
     }
     static void selection(TextView v,boolean selected,boolean dark){

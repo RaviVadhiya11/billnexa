@@ -52,3 +52,6 @@ Free: three newly saved documents per device per local calendar day, including q
 
 ## 4.0.19 interaction polish
 Shared native stateful backgrounds for normal actions and selected controls. Sign-in/signup tabs use current form mode (selected tab gold); bill and ledger filters retain ripple and actual selection; navigation and report period reflect selected route/period; currency dialogs show current selection; focused form and search fields have gold border. Premium plan tiles retain selection and tap ripple. Action buttons remain primary/secondary instead of permanently switching gold on every tap; no billing/payment logic modified. Verify actual Android rendering and accessibility on device before release.
+
+## 4.0.20 Native studio redesign
+Shared Canvas-drawn navigation and tool icons, gold gradient primary actions, consistent card surfaces, redesigned dashboard with today's real sales and labeled all-time balances, compact quick-tool grid, recent bill status, native page title hierarchy, smaller cloud sign-in header, and premium membership icon treatment. Preserve existing routes, account/OTP, PayPal logic, ad consent, billing persistence and local quota. No new paid features or changes to payment processing. Validate device layout, large font, all routes and signed APK before publication.

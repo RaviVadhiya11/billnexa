@@ -48,7 +48,7 @@ final class NativeWorkspace extends LinearLayout {
     private TextView button(String label,boolean primary,Runnable action){
         TextView t=text(label,14,primary?NAVY:INK,true);t.setGravity(Gravity.CENTER);t.setMinHeight(dp(48));t.setPadding(dp(8),dp(10),dp(8),dp(10));clickable(t,primary?GOLD:0xffe6edf6,13,action);return t;
     }
-    private LinearLayout card(LinearLayout parent){LinearLayout c=col();pad(c,15);surface(c,WHITE,16,BORDER);add(parent,c);gap(parent,12);return c;}
+    private LinearLayout card(LinearLayout parent){LinearLayout c=col();pad(c,15);StudioDesign.card(c);add(parent,c);gap(parent,12);return c;}
     private void heading(LinearLayout parent,String title,String sub){add(parent,text(title,25,INK,true));if(!sub.isEmpty()){gap(parent,4);add(parent,text(sub,13,MUTED,false));}gap(parent,14);}
     private void section(LinearLayout parent,String title){add(parent,text(title,18,INK,true));gap(parent,10);}
     private JSONArray rows(){JSONArray a=data.optJSONArray("rows");return a==null?new JSONArray():a;}
@@ -68,7 +68,7 @@ final class NativeWorkspace extends LinearLayout {
         LinearLayout header=row();header.setPadding(dp(10),dp(8),dp(8),dp(8));header.setMinimumHeight(dp(64));
         int width=getResources().getConfiguration().screenWidthDp;
         ImageView logo=new ImageView(activity);logo.setImageResource(R.drawable.billnexa_logo);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        if(width>=360){header.addView(logo,new LayoutParams(dp(32),dp(32)));gap(header,5);}
+        if(width>=390){header.addView(logo,new LayoutParams(dp(32),dp(32)));gap(header,5);}
         LinearLayout brand=col();TextView name=text("BILLNEXA",width>=400?18:15,GOLD,true);name.setSingleLine(true);name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         if(android.os.Build.VERSION.SDK_INT>=26)name.setAutoSizeTextTypeUniformWithConfiguration(10,18,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         add(brand,name);TextView sub=text("BUSINESS BILLING",8,0xffc5d4ea,true);sub.setSingleLine(true);sub.setEllipsize(android.text.TextUtils.TruncateAt.END);add(brand,sub);weight(header,brand);gap(header,3);
@@ -111,26 +111,36 @@ final class NativeWorkspace extends LinearLayout {
         if("home".equals(screen))home();else if("invoices".equals(screen))history();else if("ledger".equals(screen))ledger();else settings();
         TextView credit=text("Development by Ravi Vadhiya",11,MUTED,false);credit.setGravity(Gravity.CENTER);credit.setMinHeight(dp(48));credit.setContentDescription("Development by Ravi Vadhiya, open Instagram profile");credit.setOnClickListener(v->actions.run("openDeveloperProfile()"));add(body,credit);
         if(AdBanner.eligible(screen)){LinearLayout bannerArea=col();add(this,bannerArea);AdBanner.attach(activity,bannerArea,screen);}
-        bar=row();bar.setBackgroundColor(NAVY);bar.setPadding(dp(4),dp(5),dp(4),dp(5));
-        String[] labels={"Home","Bills","Customers","Items","More"},routes={"home","invoices","customers","products","settings"},icons={"⌂","▤","♙","▦","☷"};
-        for(int i=0;i<labels.length;i++){final String target=routes[i];boolean active=screen.equals(target)||("ledger".equals(screen)&&"customers".equals(target));TextView t=text(icons[i]+"\n"+labels[i],13,active?NAVY:WHITE,true);t.setGravity(Gravity.CENTER);t.setMinHeight(dp(58));t.setMaxLines(2);t.setTextSize(11);t.setPadding(dp(1),dp(4),dp(1),dp(4));if(android.os.Build.VERSION.SDK_INT>=26)t.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);t.setContentDescription(labels[i]);clickable(t,active?GOLD:NAVY,12,()->route(target));PremiumUi.selection(t,active,true);weight(bar,t);}add(this,bar);
+        bar=StudioDesign.nav(activity,screen,this::route);add(this,bar);
     }
+    private LinearLayout toolTile(String icon,String title,String detail,int tint,Runnable action){
+        LinearLayout tile=col();pad(tile,12);StudioDesign.card(tile);tile.setMinimumHeight(dp(98));tile.setGravity(Gravity.TOP);tile.setFocusable(true);tile.setContentDescription(title+", "+detail);tile.setOnClickListener(v->action.run());
+        tile.setForeground(new RippleDrawable(ColorStateList.valueOf(0x2207162e),null,shape(WHITE,18,0)));
+        LinearLayout top=row();StudioDesign.Icon symbol=new StudioDesign.Icon(activity,icon,tint);symbol.setBackground(shape(0xffedf2f8,10,0));symbol.setPadding(dp(5),dp(5),dp(5),dp(5));top.addView(symbol,new LayoutParams(dp(32),dp(32)));View space=new View(activity);top.addView(space,new LayoutParams(0,1,1));top.addView(new StudioDesign.Icon(activity,"arrow",MUTED),new LayoutParams(dp(16),dp(16)));add(tile,top);gap(tile,7);add(tile,text(title,14,INK,true));add(tile,text(detail,11,MUTED,false));return tile;
+    }
+    private void toolPair(LinearLayout p,LinearLayout a,LinearLayout b){LinearLayout r=row();r.setGravity(Gravity.TOP);weight(r,a);gap(r,8);weight(r,b);add(p,r);gap(p,8);}
     private void home(){
-        heading(body,"Business overview",data.optString("business").isEmpty()?"Manage your business, simply.":data.optString("business"));AdBanner.inlineChoice(activity,body,()->show(data));
-        LinearLayout hero=col();pad(hero,20);GradientDrawable gradient=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff102746,0xff244b78});gradient.setCornerRadius(dp(22));hero.setBackground(gradient);add(hero,text("YOUR BILLING WORKSPACE",11,GOLD,true));gap(hero,8);add(hero,text("Make every sale count.",24,WHITE,true));gap(hero,8);add(hero,text("Create invoices, manage stock and track payments.",13,0xffd9e4f4,false));gap(hero,12);add(hero,button("+ Create invoice",true,()->actions.run("newInvoice()")));add(body,hero);gap(body,14);
-        LinearLayout today=card(body);section(today,"Today at a glance · "+data.optString("currency","INR"));LinearLayout daily=row();metric(daily,"Today’s sales",data.optString("todaySales","₹0.00"),0xffe2ecfb);gap(daily,8);metric(daily,"Bills today",data.optString("todayCount","0"),0xfffff3d7);add(today,daily);gap(today,10);add(today,button(data.optInt("unpaidCount")+" bills with outstanding balances · View ledger",false,()->route("ledger")));section(body,"All-time performance · "+data.optString("currency","INR"));metrics("Total bills");
-        LinearLayout account=card(body);section(account,"BillNexa Cloud");add(account,text("Protect your bills with account backup or Google Drive.",13,MUTED,false));add(account,button(data.optBoolean("signedIn")?"Manage cloud account":"Cloud account · Login / Signup",true,()->route("cloudaccount")));gap(account,8);add(account,button("Google Drive Studio",false,()->route("drivesettings")));LinearLayout quick=card(body);section(quick,"Quick actions");
-        pair(quick,"Product Bill Studio",true,()->route("productstudio"),"New invoice",()->actions.run("newInvoice()"));
-        pair(quick,"Backup & restore",false,()->route("backupsettings"),"Shop settings",()->route("profile"));
-        pair(quick,"Customers",false,()->route("customers"),"Products & services",()->route("products"));
-        pair(quick,"Inventory & stock",false,()->route("inventory"),"Sales reports",()->route("reports"));
+        String business=data.optString("business");boolean pro=data.optBoolean("premium");
+        add(body,text("WORKSPACE  /  OVERVIEW",10,0xff956315,true));gap(body,3);
+        heading(body,business.isEmpty()?"Business overview":business,"Your business at a glance");AdBanner.inlineChoice(activity,body,()->show(data));
+        LinearLayout hero=col();pad(hero,17);hero.setBackground(StudioDesign.gradient(activity,22,0xff10233f,0xff214b77,0xff102742));
+        LinearLayout top=row();weight(top,text("SALES TODAY  ·  "+data.optString("currency","INR"),11,GOLD,true));StudioDesign.Icon chart=new StudioDesign.Icon(activity,"chart",GOLD);top.addView(chart,new LayoutParams(dp(27),dp(27)));add(hero,top);
+        TextView sales=text(data.optString("todaySales"),30,WHITE,true);sales.setMaxLines(2);add(hero,sales);gap(hero,5);add(hero,text(data.optString("todayCount","0")+" bills today · "+data.optInt("unpaidCount")+" outstanding bills",12,0xffd9e4f4,false));gap(hero,12);
+        add(hero,button("+ Create invoice",true,()->actions.run("newInvoice()")));add(body,hero);gap(body,12);
+        LinearLayout summary=row();metric(summary,"Received",data.optString("paid"),0xffe2f3ea);gap(summary,8);metric(summary,"Outstanding",data.optString("due"),0xfffff1dd);add(body,summary);gap(body,4);add(body,text("All-time balances · "+data.optString("currency","INR"),11,MUTED,false));gap(body,12);
+        section(body,"Quick tools");
+        toolPair(body,toolTile("plus","Product Bill Studio","Create from catalogue",0xff24579a,()->route("productstudio")),toolTile("chart","Sales reports","Track performance",0xff08784f,()->route("reports")));
+        toolPair(body,toolTile("people","Customers","Contacts and billing",0xff24579a,()->route("customers")),toolTile("box","Inventory","Stock and products",0xff8c621b,()->route("inventory")));
+        toolPair(body,toolTile("template","Templates",pro?"All 30 designs":"3 free designs · PRO",0xff7348a8,()->route("templates")),toolTile("cloud","Google Drive",pro?"Manage backup":"Premium tool",0xff24579a,()->route("drivesettings")));
+        LinearLayout recent=card(body);section(recent,"Recent bills");ArrayList<JSONObject> list=records();if(list.isEmpty()){add(recent,text("No bills yet",16,INK,true));add(recent,text("Create your first invoice to start tracking sales.",13,MUTED,false));}for(JSONObject o:list)billRow(recent,o);gap(recent,8);add(recent,button("View all bills",false,()->route("invoices")));
+        section(body,"Business management");LinearLayout quick=card(body);
         pair(quick,"Quotations",false,()->route("quotes"),"Customer ledger",()->route("ledger"));
-        pair(quick,"Template Studio",false,()->route("templates"),"Business profile",()->route("profile"));
-        LinearLayout recent=card(body);section(recent,"Recent bills");ArrayList<JSONObject> list=records();if(list.isEmpty())add(recent,text("No bills yet. Create your first bill.",13,MUTED,false));for(JSONObject o:list)billRow(recent,o);gap(recent,8);add(recent,button("View all bills",false,()->route("invoices")));
-
+        pair(quick,"Products & services",false,()->route("products"),"Business profile",()->route("profile"));
+        pair(quick,"Backup & restore",false,()->route("backupsettings"),"Cloud account",()->route("cloudaccount"));
+        LinearLayout totals=card(body);section(totals,"All-time sales · "+data.optString("currency","INR"));add(totals,text(data.optString("sales"),24,INK,true));add(totals,text(data.optString("count","0")+" total bills",13,MUTED,false));add(totals,button("View customer ledger",false,()->route("ledger")));
     }
     private void billRow(LinearLayout p,JSONObject o){
-        LinearLayout r=row();pad(r,12);surface(r,0xfff7f9fc,12,BORDER);LinearLayout left=col();add(left,text(o.optString("number"),15,INK,true));gap(left,4);add(left,text(o.optString("customer"),14,INK,false));add(left,text(o.optString("date")+" · "+o.optString("status"),12,MUTED,false));weight(r,left);gap(r,8);LinearLayout right=col();TextView amount=text(o.optString("total"),15,INK,true);amount.setGravity(Gravity.END);add(right,amount);TextView view=text("View bill ›",12,0xff956315,true);view.setGravity(Gravity.END);add(right,view);r.addView(right,new LayoutParams(LayoutParams.WRAP_CONTENT,LayoutParams.WRAP_CONTENT));r.setOnClickListener(v->openBill(o.optString("id")));r.setFocusable(true);add(p,r);gap(p,8);
+        LinearLayout r=row();pad(r,12);surface(r,0xfff7f9fc,12,BORDER);LinearLayout left=col();add(left,text(o.optString("number"),15,INK,true));gap(left,4);add(left,text(o.optString("customer"),14,INK,false));add(left,text(o.optString("date"),12,MUTED,false));String status=o.optString("status");TextView state=text(status,11,"Paid".equals(status)?0xff08784f:"Partial".equals(status)?0xff956315:0xffa12b13,true);add(left,state);weight(r,left);gap(r,8);LinearLayout right=col();TextView amount=text(o.optString("total"),15,INK,true);amount.setGravity(Gravity.END);add(right,amount);TextView view=text("View bill ›",12,0xff956315,true);view.setGravity(Gravity.END);add(right,view);r.addView(right,new LayoutParams(LayoutParams.WRAP_CONTENT,LayoutParams.WRAP_CONTENT));r.setOnClickListener(v->openBill(o.optString("id")));r.setFocusable(true);add(p,r);gap(p,8);
     }
     private void searchBox(String hint){
         EditText input=new EditText(activity);input.setSingleLine(true);input.setTextSize(15);input.setTextColor(INK);input.setHintTextColor(MUTED);input.setHint(hint);input.setContentDescription(hint);input.setText(query);input.setPadding(dp(13),dp(8),dp(13),dp(8));input.setMinHeight(dp(50));PremiumUi.field(input,12);add(body,input);gap(body,10);
@@ -162,7 +172,7 @@ final class NativeWorkspace extends LinearLayout {
     private void addArrow(LinearLayout r){TextView t=text("›",25,0xff956315,true);r.addView(t,new LayoutParams(dp(22),LayoutParams.WRAP_CONTENT));}
     private void settings(){
         heading(body,"Settings","Manage your business, privacy and app preferences.");
-        LinearLayout c=card(body);surface(c,0xff17365c,16,0);add(c,text(data.optString("business").isEmpty()?"Your business":data.optString("business"),21,WHITE,true));gap(c,5);add(c,text("BillNexa · Version 4.0.19 preview",13,GOLD,false));
+        LinearLayout c=card(body);surface(c,0xff17365c,16,0);add(c,text(data.optString("business").isEmpty()?"Your business":data.optString("business"),21,WHITE,true));gap(c,5);add(c,text("BillNexa · Version 4.0.20 preview",13,GOLD,false));
         settingsGroup("Business",new String[][]{{"Template Studio","3 free · 27 Premium designs","templates"},{"Business profile","Shop name, logo and GSTIN","profile"},{"Saved signature","Draw or upload JPG / PNG signature","signature"},{"Inventory & stock","Product quantities","inventory"},{"Sales reports","Business performance","reports"},{"Quotations","Create estimates","quotes"},{"Customer ledger","Outstanding balances","ledger"}});
         LinearLayout ads=card(body);section(ads,"Advertising privacy");add(ads,text("Manage privacy choices for automatic banners and occasional display or video advertisements.",13,MUTED,false));gap(ads,5);if(BuildConfig.DEBUG)add(ads,text(AdBanner.status(activity),12,MUTED,false));gap(ads,8);add(ads,button("Privacy choices",false,()->actions.run("adPrivacy()")));
         settingsGroup("Membership",new String[][]{{"BillNexa Premium","Unlimited billing · Print · Drive · Ad-free","premium"}});
