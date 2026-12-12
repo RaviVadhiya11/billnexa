@@ -63,7 +63,11 @@ final class CloudAccount {
             main.post(()->{
                 if(closed)return;busy=false;
                 if(failure!=null){status=failure;auto=false;pending=null;
-                    if(failure.startsWith("Email not verified")&&!lastEmail.isEmpty()&&!signedIn()){verificationEmail=lastEmail;recoveryFlow=false;}
+                    if(failure.startsWith("Email not verified")&&!lastEmail.isEmpty()&&!signedIn()){
+                        verificationEmail=lastEmail;recoveryFlow=false;
+                        final String address=lastEmail;
+                        if(resendSeconds()==0&&"cloudaccount".equals(app.screen))main.post(()->{if(!closed&&!busy&&awaitingCode()&&!recovering()&&address.equals(codeEmail())&&"cloudaccount".equals(app.screen))resendVerification(address);});
+                    }
                     tell(failure);}
                 else try{done.run(response);}catch(Exception e){status="Cloud response could not be processed";auto=false;pending=null;tell(status);}
                 changed();if(auto&&pending!=null){main.removeCallbacks(scheduled);main.postDelayed(scheduled,3000);}
@@ -109,7 +113,7 @@ final class CloudAccount {
             JSONObject j=new JSONObject(raw);
             if(signup&&j.optString("access_token","").isEmpty()){
                 verificationEmail=address;recoveryFlow=false;lastCodeRequest=android.os.SystemClock.elapsedRealtime();
-                status="Verification requested. Enter the latest code from your inbox.";tell(status);return;
+                status="Signup accepted. A verification email was requested. Check your inbox or spam; request another code only if needed.";tell(status);return;
             }
             acceptSession(j,address);
         });

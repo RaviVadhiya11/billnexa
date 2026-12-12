@@ -19,3 +19,6 @@ Signup without a session now transitions directly into a dedicated verification 
 
 ## 4.0.3 OTP display
 Project currently issues eight-digit email codes. Apply both HTML templates from cloud/email-templates/ in Supabase Auth dashboard. Keep OTP length at 8 in Auth settings for this build. The app accepts exactly eight ASCII digits, and an explicit paste action removes whitespace from copied code before validating. Verify newly requested code after installing; old codes may be invalidated by resend. Do not share OTP. Account deletion, persistent sessions, device restore and release tests remain open.
+
+## 4.0.4 authentication UI
+Separate sign-in and signup dialogs, password confirmation and reveal, inline validation, autofill hints and automatic recovery request. An explicit password sign-in returning email_not_confirmed may initiate a single resend subject to the existing cooldown; successful new signup does not trigger a duplicate email. Verify first-time signup with a fresh email, resend, recovery, and no account enumeration or excessive email sending. Server accepted a prior OTP verification but this new build and new-user delivery remain untested.
