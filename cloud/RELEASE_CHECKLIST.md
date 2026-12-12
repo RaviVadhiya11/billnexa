@@ -16,3 +16,6 @@ Header account entry, custom login dialog, resend signup verification, and 30 cu
 
 ## 4.0.2 OTP flow
 Signup without a session now transitions directly into a dedicated verification panel. Unconfirmed login also routes there. Email is retained in memory, with resend cooldown, numeric code input, inline validation and automatic session acceptance after successful verification. Recovery has separate password and confirmation fields. Test valid/invalid/expired code, resend, already-registered email, recovery, back navigation and restore. No credentials persisted. Account deletion, persistent secure session refresh, signed release and actual delivery/restore verification remain required.
+
+## 4.0.3 OTP display
+Project currently issues eight-digit email codes. Apply both HTML templates from cloud/email-templates/ in Supabase Auth dashboard. Keep OTP length at 8 in Auth settings for this build. The app accepts exactly eight ASCII digits, and an explicit paste action removes whitespace from copied code before validating. Verify newly requested code after installing; old codes may be invalidated by resend. Do not share OTP. Account deletion, persistent sessions, device restore and release tests remain open.

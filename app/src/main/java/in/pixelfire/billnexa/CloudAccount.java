@@ -86,7 +86,7 @@ final class CloudAccount {
                 if(code==400||code==403||code==422||code==500){
                     String reason="";try(InputStream in=c.getErrorStream()){if(in!=null){JSONObject e=new JSONObject(NativeStore.read(in,16384));reason=e.optString("error_code",e.optString("code",""));}}catch(Exception ignored){}
                     if("email_not_confirmed".equals(reason))throw new IOException("Email not verified. Enter your code or request a new one.");
-                    if("otp_expired".equals(reason))throw new IOException("The code is invalid or expired. Request a new code and try again.");
+                    if("otp_expired".equals(reason))throw new IOException("The code is incorrect or expired. Request a new code and use all 8 digits from the latest email.");
                     if("invalid_credentials".equals(reason))throw new IOException("Email or password is incorrect.");
                     if(code==403)throw new IOException("Verification failed or access not authorized. Check your code.");
                     if("over_email_send_rate_limit".equals(reason))throw new IOException("Email rate limit reached. Try again later.");
@@ -136,7 +136,7 @@ final class CloudAccount {
     }
     void verifyEmail(String address,String code){
         if(busy||signedIn())return;
-        if(!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()||!code.matches("[0-9]{6,10}")){tell("Enter your email and the complete verification code");return;}
+        if(!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()||!code.matches("[0-9]{8}")){tell("Enter your email and the complete verification code");return;}
         lastEmail=address;verificationEmail=address;recoveryFlow=false;
         run(()->request("POST","/auth/v1/verify","",obj("email",address,"token",code,"type","email").toString()),raw->{
             acceptSession(new JSONObject(raw),address);tell("Email verified. Welcome to BillNexa Cloud!");
@@ -144,7 +144,7 @@ final class CloudAccount {
     }
     void resetPassword(String address,String code,String password){
         if(busy||signedIn())return;
-        if(!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()||!code.matches("[0-9]{6,10}")||password.length()<8){tell("Enter your email, recovery code and a new password of at least 8 characters");return;}
+        if(!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()||!code.matches("[0-9]{8}")||password.length()<8){tell("Enter your email, recovery code and a new password of at least 8 characters");return;}
         lastEmail=address;verificationEmail=address;recoveryFlow=true;
         run(()->{
             JSONObject j=new JSONObject(request("POST","/auth/v1/verify","",obj("email",address,"token",code,"type","recovery").toString()));

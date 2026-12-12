@@ -258,16 +258,27 @@ final class NativeApp extends LinearLayout {
         add(c,txt(recovery?"Request a recovery code and enter it with your new password.":"Enter the one-time code sent to this email. Use the newest code.",14,MUTED,false));
         gap(c,8);
         EditText code=field(c,"Verification code (OTP)","",android.text.InputType.TYPE_CLASS_NUMBER);
-        code.setSingleLine(true);code.setHint("000000");code.setTextSize(30);code.setGravity(Gravity.CENTER);
-        code.setLetterSpacing(0.18f);code.setMinHeight(dp(72));
-        code.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(10)});
-        code.setContentDescription("Email verification code, enter all digits");
+        code.setSingleLine(true);code.setHint("00000000");code.setTextSize(24);code.setGravity(Gravity.CENTER);
+        code.setLetterSpacing(0.06f);code.setMinHeight(dp(64));code.setTypeface(android.graphics.Typeface.MONOSPACE);
+        if(android.os.Build.VERSION.SDK_INT>=26)code.setAutofillHints("emailOTP");
+        code.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(8)});
+        code.setContentDescription("Email verification code, enter all eight digits");
+        add(c,txt("Enter all 8 digits, including any digit on the next line in your email.",13,MUTED,false));
+        btn(c,"Paste verification code",false,()->{
+            android.content.ClipboardManager clipboard=(android.content.ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);
+            if(clipboard==null||!clipboard.hasPrimaryClip()){a.tell("Copy the code from your email first");return;}
+            ClipData clip=clipboard.getPrimaryClip();if(clip==null||clip.getItemCount()==0)return;
+            CharSequence text=clip.getItemAt(0).getText();if(text==null){code.setError("Copy only the email code");return;}
+            String digits=text.toString().replaceAll("[\\s\\u00A0\\u2007\\u202F\\u200B]+","");
+            if(!digits.matches("[0-9]{8}")){code.setError("Copy all 8 digits only, without other text");return;}
+            code.setText(digits);code.setSelection(digits.length());code.setError(null);
+        });
         EditText password=recovery?field(c,"New password (8+ characters)","",TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD):null;
         if(password!=null)password.setSingleLine(true);
         EditText repeat=recovery?field(c,"Confirm new password","",TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD):null;
         if(repeat!=null)repeat.setSingleLine(true);
         TextView submit=button(recovery?"Reset password":"Verify & continue",true,()->{
-            if(!val(code).matches("[0-9]{6,10}")){code.setError("Enter the full verification code");return;}
+            if(!val(code).matches("[0-9]{8}")){code.setError("Enter all 8 digits of the newest code");return;}
             if(recovery){
                 String p=password.getText().toString();
                 if(p.length()<8){password.setError("At least 8 characters");return;}
@@ -289,7 +300,7 @@ final class NativeApp extends LinearLayout {
     void dataControls(){title("Privacy & data controls","Local records are stored on this device.");btn(body,"Export backup",false,()->a.saveNativeBackup(db().toString()));btn(body,"Delete all local data",true,()->confirm("Permanently delete all data?","Business, customer, product, invoice and signature data will be removed. Exported copies remain.",()->safe(()->{store.commit(empty());a.clearLegacyAndExports();editing=false;draft=null;show("home");})));btn(body,"Privacy Policy",false,()->show("privacy"));}
     void policy(String title,String file){title(title,"BillNexa · Offline information");safe(()->{try(java.io.InputStream in=a.getAssets().open(file)){add(card(body),txt(read(in,200000),15,INK,false));}});}
     void support(){title("Contact Support","PixelFire Studio");btn(body,"Email support",true,()->a.openExternal("mailto:business@pixelfirestudio.in?subject=BillNexa%20Support"));btn(body,"Copy email",false,()->{android.content.ClipboardManager m=(android.content.ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);if(m!=null)m.setPrimaryClip(ClipData.newPlainText("Support","business@pixelfirestudio.in"));a.tell("Email copied");});add(body,txt("business@pixelfirestudio.in\nDo not include sensitive customer records.",14,MUTED,false));}
-    void about(){title("About BillNexa","Version 4.0.2 · Development preview");add(card(body),txt("PixelFire Studio\nOffline billing, stock, reports, quotations and PDF/JPG exports.\nNo account or payment processing. Optional Start.io browsing-screen ads require internet. Tax compliance must be verified independently.",15,INK,false));btn(body,"Privacy Policy",false,()->show("privacy"));btn(body,"Terms of Use",false,()->show("terms"));}
+    void about(){title("About BillNexa","Version 4.0.3 · Development preview");add(card(body),txt("PixelFire Studio\nOffline billing, stock, reports, quotations and PDF/JPG exports.\nNo account or payment processing. Optional Start.io browsing-screen ads require internet. Tax compliance must be verified independently.",15,INK,false));btn(body,"Privacy Policy",false,()->show("privacy"));btn(body,"Terms of Use",false,()->show("terms"));}
     void back(){if(editing)navigate("home");else if(!"home".equals(screen))show("home");else a.finish();}
     static final class SignaturePad extends View {
         JSONArray strokes=new JSONArray();JSONArray current;final boolean draw;final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
