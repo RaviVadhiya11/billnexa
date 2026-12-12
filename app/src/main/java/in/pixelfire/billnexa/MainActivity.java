@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
         else migrate();
     }
     private void launch(){
-        migrationFinished=true;stopMigration();root.removeAllViews();app=new NativeApp(this,store);root.addView(app,new FrameLayout.LayoutParams(-1,-1));app.show("home");root.requestApplyInsets();
+        migrationFinished=true;stopMigration();root.removeAllViews();app=new NativeApp(this,store);root.addView(app,new FrameLayout.LayoutParams(-1,-1));app.show("home");app.startConnections();root.requestApplyInsets();
     }
     private void stopMigration(){if(migration!=null){root.removeView(migration);migration.stopLoading();migration.destroy();migration=null;}}
     private void recovery(String message){
@@ -214,5 +214,6 @@ public class MainActivity extends Activity {
         if(request==PICK_LOGO){LogoResult callback=logoResult;logoResult=null;if(uri==null||callback==null)return;pdfWorker.execute(()->{try{String image=imageLogo(uri);runOnUiThread(()->callback.accept(image));}catch(Exception|OutOfMemoryError e){runOnUiThread(()->tell("Could not read logo"));}});}
     }
     @Override public void onBackPressed(){if(app!=null)app.back();else super.onBackPressed();}
+    @Override protected void onResume(){super.onResume();if(app!=null)app.resumeConnections();}
     @Override protected void onDestroy(){migrationFinished=true;stopMigration();if(app!=null)app.closeCloud();pdfWorker.shutdown();super.onDestroy();}
 }

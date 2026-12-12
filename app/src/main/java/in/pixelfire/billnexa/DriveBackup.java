@@ -17,7 +17,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import static in.pixelfire.billnexa.NativeStore.*;
 
-/** Explicit, session-only Google Drive authorization. Local records are always primary. */
+/** Reconnects only to a previously authorized Drive account; automatic upload stays opt-in. */
 final class DriveBackup {
     static final int REQUEST=106;
     static final String SCOPE="https://www.googleapis.com/auth/drive.file";
@@ -29,22 +29,34 @@ final class DriveBackup {
     private boolean auto=false,connecting=false,closed=false;
     private int pending=0;
     private long lastBackup=0;
-    DriveBackup(NativeApp app){this.app=app;}
+    private final android.content.SharedPreferences prefs;
+    private boolean silent=false;
+    private String rememberedEmail="",rememberedId="";
+    private long lastAttempt=0;
+    DriveBackup(NativeApp app){this.app=app;prefs=app.a.getSharedPreferences("billnexa_drive_connection",Context.MODE_PRIVATE);rememberedEmail=prefs.getString("email","");rememberedId=prefs.getString("permissionId","");lastBackup=prefs.getLong("lastBackup",0);}
+    void resume(){if(!closed&&!busy()&&!connected()&&!rememberedEmail.isEmpty()&&!rememberedId.isEmpty()&&(lastAttempt==0||android.os.SystemClock.elapsedRealtime()-lastAttempt>60000))connectInternal(true);}
+    boolean remembersAccount(){return !rememberedEmail.isEmpty()&&!rememberedId.isEmpty();}
+    void forget(){if(busy())return;prefs.edit().clear().apply();rememberedEmail="";rememberedId="";lastBackup=0;auto=false;status="Saved connection removed";changed();}
     boolean connected(){return !token.isEmpty()&&!folder.isEmpty();}
     boolean busy(){return connecting||pending>0;}
     boolean automatic(){return auto;}
     String description(){return status;}
     String account(){return account;}
-    String lastSaved(){return lastBackup==0?"No successful backup this session":new java.text.SimpleDateFormat("dd MMM yyyy, HH:mm",Locale.getDefault()).format(new Date(lastBackup));}
+    String lastSaved(){return lastBackup==0?"No successful backup recorded":new java.text.SimpleDateFormat("dd MMM yyyy, HH:mm",Locale.getDefault()).format(new Date(lastBackup));}
     void changed(){if(!closed&&"drivesettings".equals(app.screen))app.show("drivesettings");}
     void tell(String s){if(!closed)app.a.tell(s);}
-    void connect(){
+    void connect(){connectInternal(false);}
+    private void connectInternal(boolean quiet){
         if(closed||busy()||connected())return;
-        connecting=true;status="Requesting Google Drive permission…";changed();
-        AuthorizationRequest request=AuthorizationRequest.builder().setRequestedScopes(Collections.singletonList(new Scope(SCOPE))).build();
+        silent=quiet;lastAttempt=android.os.SystemClock.elapsedRealtime();
+        connecting=true;status=quiet?"Reconnecting saved Google Drive account…":"Requesting Google Drive permission…";changed();
+        AuthorizationRequest.Builder builder=AuthorizationRequest.builder().setRequestedScopes(Collections.singletonList(new Scope(SCOPE)));
+        if(quiet)builder.setAccount(new android.accounts.Account(rememberedEmail,"com.google"));
+        AuthorizationRequest request=builder.build();
         Identity.getAuthorizationClient(app.a).authorize(request).addOnSuccessListener(app.a,result->{
             if(closed)return;
             if(result.hasResolution()){
+                if(quiet){failConnect("Google Drive needs permission again. Tap Connect.");return;}
                 try{app.a.startIntentSenderForResult(result.getPendingIntent().getIntentSender(),REQUEST,null,0,0,0);}
                 catch(Exception e){failConnect("Could not open Google account permission");}
             }else accept(result);
@@ -56,19 +68,22 @@ final class DriveBackup {
         try{accept(Identity.getAuthorizationClient(app.a).getAuthorizationResultFromIntent(data));}
         catch(Exception e){failConnect("Google Drive permission was not granted");}
     }
-    private void failConnect(String message){connecting=false;auto=false;token="";folder="";account="";status=message;changed();tell(message);}
+    private void failConnect(String message){boolean quiet=silent;silent=false;connecting=false;auto=false;token="";folder="";account="";status=message;changed();if(!quiet)tell(message);}
     private void accept(AuthorizationResult result){
         if(closed)return;
-        final String access=result.getAccessToken();
+        final String access=result.getAccessToken();final boolean quiet=silent;final String expected=rememberedId;
         if(access==null||access.isEmpty()){failConnect("Google Drive access token unavailable");return;}
         worker.execute(()->{
             try{
                 JSONObject about=new JSONObject(request(access,"GET",API+"/about?fields=user(displayName,emailAddress,permissionId)",null,null,100000));
                 JSONObject user=about.getJSONObject("user");
-                String label=user.optString("emailAddress",user.optString("displayName","Google Drive"));
-                if(label.isEmpty())throw new IOException("Google Drive account could not be identified");
+                String label=user.optString("emailAddress",""),pid=user.optString("permissionId","");
+                if(label.isEmpty()||pid.isEmpty())throw new IOException("Google Drive account could not be identified");
+                if(quiet&&!expected.equals(pid))throw new IOException("Google account changed. Connect manually to select your account.");
                 final String id=findOrCreateFolder(access);
-                main.post(()->{if(closed)return;token=access;folder=id;account=label;connecting=false;auto=false;status="Connected · BillNexa folder ready";changed();tell("Google Drive connected");});
+                main.post(()->{if(closed)return;if(!pid.equals(rememberedId))lastBackup=0;rememberedEmail=label;rememberedId=pid;
+                    prefs.edit().putString("email",label).putString("permissionId",pid).putLong("lastBackup",lastBackup).apply();
+                    token=access;folder=id;account=label;connecting=false;silent=false;auto=false;status=quiet?"Reconnected · automatic upload paused":"Connected · BillNexa folder ready";changed();if(!quiet)tell("Google Drive connected");});
             }catch(Exception e){main.post(()->{if(!closed)failConnect(message(e));});}
         });
     }
@@ -118,7 +133,7 @@ final class DriveBackup {
         worker.execute(()->{
             try{String result=task.run(access,parent);main.post(()->{if(closed)return;pending--;status=pending>0?"Drive operations pending":"Connected · operation complete";done.accept(result);changed();});}
             catch(Exception e){String error=message(e);main.post(()->{if(closed)return;pending--;auto=false;status=error;
-                if(error.startsWith("Google Drive session expired")){token="";folder="";account="";Identity.getAuthorizationClient(app.a).clearToken(ClearTokenRequest.builder().setToken(access).build());}
+                if(error.startsWith("Google Drive session expired")){token="";folder="";account="";Identity.getAuthorizationClient(app.a).clearToken(ClearTokenRequest.builder().setToken(access).build()).addOnCompleteListener(app.a,t->{if(!closed&&!busy()){lastAttempt=0;resume();}});}
                 changed();tell(error);});}
         });
     }
@@ -140,7 +155,7 @@ final class DriveBackup {
                 ByteArrayOutputStream out=new ByteArrayOutputStream();InvoicePdf.write(data,out,null);upload(access,parent,"BillNexa-"+n+"-"+time+".pdf","application/pdf",out.toByteArray(),"invoice");}
             if(snapshot!=null)upload(access,parent,"BillNexa-backup-"+time+".json","application/json",snapshot.getBytes(StandardCharsets.UTF_8),"backup");
             return snapshot!=null?(pdf!=null?"Bill PDF and full backup saved":"Full backup saved"):"Bill PDF saved";
-        },result->{lastBackup=System.currentTimeMillis();status=result;if(!background&&!app.a.isFinishing()&&!app.a.isDestroyed())new AlertDialog.Builder(app.a).setTitle("✓ Saved to Google Drive").setMessage(result+" in your BillNexa folder.\n"+account).setPositiveButton("Done",null).show();else tell(result);},background);
+        },result->{lastBackup=System.currentTimeMillis();prefs.edit().putLong("lastBackup",lastBackup).apply();status=result;if(!background&&!app.a.isFinishing()&&!app.a.isDestroyed())new AlertDialog.Builder(app.a).setTitle("✓ Saved to Google Drive").setMessage(result+" in your BillNexa folder.\n"+account).setPositiveButton("Done",null).show();else tell(result);},background);
     }
     void restoreLatest(){
         if(!connected()||busy())return;auto=false;
@@ -155,7 +170,7 @@ final class DriveBackup {
     void openFolder(){if(connected())app.a.openExternal("https://drive.google.com/drive/folders/"+folder);}
     void disconnect(){
         if(busy()){tell("Finish pending Drive operations first");return;}
-        final String access=token;auto=false;token="";folder="";account="";status="Disconnected on this device";lastBackup=0;changed();
+        final String access=token;auto=false;token="";folder="";account="";rememberedEmail="";rememberedId="";prefs.edit().clear().apply();status="Disconnected on this device";lastBackup=0;changed();
         if(!access.isEmpty())Identity.getAuthorizationClient(app.a).clearToken(ClearTokenRequest.builder().setToken(access).build());
         tell("Drive disconnected. Existing Drive files were not deleted.");
     }

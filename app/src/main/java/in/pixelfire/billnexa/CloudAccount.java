@@ -9,12 +9,51 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.*;
 import static in.pixelfire.billnexa.NativeStore.*;
 
-/** Account-scoped, append-only backups. No passwords or tokens written to disk. */
+/** Account-scoped backups; only the refresh token is persisted, encrypted by Android Keystore. */
 final class CloudAccount {
     private final NativeApp app;
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private final Handler main=new Handler(Looper.getMainLooper());
     private String token="", userId="", email="", status="Sign in to protect your records";
+    private final SessionVault vault;
+    private String refresh="",expectedOwner="";
+    private long expiryElapsed=0,nextRefreshAttempt=0;
+    private boolean restoring=false;
+    private final Runnable refreshTask=()->refreshSession();
+    private void scheduleRefresh(long delay){main.removeCallbacks(refreshTask);if(!closed&&!refresh.isEmpty())main.postDelayed(refreshTask,Math.max(1000,delay));}
+    void start(){
+        try{JSONObject saved=vault.load();if(saved==null)return;refresh=saved.getString("refresh");expectedOwner=saved.getString("owner");refreshSession();}
+        catch(Exception e){vault.clear();status="Saved sign-in could not be opened. Sign in again.";changed();}
+    }
+    void resume(){if(!closed&&!busy&&!refresh.isEmpty()&&android.os.SystemClock.elapsedRealtime()>=nextRefreshAttempt&&(!signedIn()||expiryElapsed-android.os.SystemClock.elapsedRealtime()<120000))refreshSession();}
+    private void refreshSession(){
+        if(closed||refresh.isEmpty())return;
+        if(busy){scheduleRefresh(5000);return;}
+        if(!configured())return;
+        restoring=true;busy=true;status="Restoring secure sign-in…";changed();
+        final String old=refresh,owner=expectedOwner;
+        io.execute(()->{
+            try{
+                JSONObject j=new JSONObject(request("POST","/auth/v1/token?grant_type=refresh_token","",obj("refresh_token",old).toString()));
+                JSONObject u=j.optJSONObject("user");
+                if(u==null||!owner.equals(u.optString("id"))||j.optString("access_token").isEmpty()||j.optString("refresh_token").isEmpty())throw new SessionRejected();
+                // Persist rotated token before the UI callback, including when Activity is closing.
+                boolean stored=true;try{vault.save(j.getString("refresh_token"),owner);}catch(Exception ex){stored=false;vault.clear();}
+                final boolean persisted=stored;
+                main.post(()->{if(closed)return;busy=false;restoring=false;try{applySession(j,"",false);if(!persisted)status="Signed in for this session only: secure storage unavailable.";}catch(Exception e){clearSession();status="Sign in again to restore your account.";}changed();});
+            }catch(Exception e){
+                final boolean rejected=e instanceof SessionRejected;
+                main.post(()->{if(closed)return;busy=false;restoring=false;
+                    if(rejected){clearSession();status="Saved sign-in expired or revoked. Sign in again.";}
+                    else{status="Could not refresh sign-in. Local bills are safe.";nextRefreshAttempt=android.os.SystemClock.elapsedRealtime()+60000;scheduleRefresh(60000);}
+                    changed();
+                });
+            }
+        });
+    }
+    private static final class SessionRejected extends IOException {}
+    private void clearSession(){main.removeCallbacks(refreshTask);auto=false;pending=null;main.removeCallbacks(scheduled);token="";refresh="";expectedOwner="";userId="";email="";expiryElapsed=0;vault.clear();}
+    boolean canUseSession(){if(!signedIn()||busy)return false;if(expiryElapsed-android.os.SystemClock.elapsedRealtime()<30000){refreshSession();tell("Refreshing your sign-in. Try again when ready.");return false;}return true;}
     private boolean busy=false, auto=false, closed=false;
     private String pending=null;
     private String verificationEmail="", lastEmail="";
@@ -34,21 +73,28 @@ final class CloudAccount {
         changed();
     }
     private void acceptSession(JSONObject j,String address)throws Exception{
-        JSONObject u=j.optJSONObject("user");String access=j.optString("access_token","");
-        String id=u==null?"":u.optString("id","");
-        if(access.isEmpty()||!id.matches("[0-9a-fA-F-]{36}"))throw new IOException("No valid account session returned");
-        token=access;userId=id;email=u.optString("email",address);lastEmail=email;auto=false;pending=null;
-        verificationEmail="";recoveryFlow=false;status="Signed in. Checking for previous backups.";
+        applySession(j,address,true);
         main.post(()->{if(!closed&&signedIn()&&!busy)lookup();});
     }
+    private void applySession(JSONObject j,String address,boolean fresh)throws Exception{
+        JSONObject u=j.optJSONObject("user");String access=j.optString("access_token",""),next=j.optString("refresh_token","");
+        String id=u==null?"":u.optString("id","");
+        long seconds=j.optLong("expires_in",0);
+        if(access.isEmpty()||next.isEmpty()||!id.matches("[0-9a-fA-F-]{36}")||seconds<=0)throw new IOException("No valid account session returned");
+        token=access;refresh=next;expectedOwner=id;userId=id;email=u.optString("email",address);lastEmail=email;
+        expiryElapsed=android.os.SystemClock.elapsedRealtime()+Math.min(seconds,86400L)*1000L;nextRefreshAttempt=0;
+        if(fresh){auto=false;pending=null;try{vault.save(refresh,id);}catch(Exception e){vault.clear();tell("Secure storage unavailable. Login will last only for this session.");}}
+        verificationEmail="";recoveryFlow=false;status=fresh?"Signed in. Checking for previous backups.":"Secure session restored";
+        scheduleRefresh(Math.max(1000,expiryElapsed-android.os.SystemClock.elapsedRealtime()-120000));
+    }
     private final Runnable scheduled=()->{if(auto&&pending!=null&&!busy&&!closed){String data=pending;pending=null;upload(data,true);}};
-    CloudAccount(NativeApp app){this.app=app;}
+    CloudAccount(NativeApp app){this.app=app;vault=new SessionVault(app.a);}
     static boolean configured(){return BuildConfig.CLOUD_URL.matches("https://[a-z0-9]+\\.supabase\\.co")&&!BuildConfig.CLOUD_KEY.isEmpty();}
     boolean signedIn(){return !token.isEmpty();}
     boolean busy(){return busy;}
     boolean automatic(){return auto;}
     String description(){return (signedIn()?email+" · ":"")+status;}
-    private void changed(){if(!closed&&"cloudaccount".equals(app.screen))app.show("cloudaccount");}
+    private void changed(){if(!closed&&("cloudaccount".equals(app.screen)||"home".equals(app.screen)))app.show(app.screen);}
     private void tell(String message){if(!closed)app.a.tell(message);}
     private interface Work {String run()throws Exception;}
     private interface Done {void run(String raw)throws Exception;}
@@ -85,6 +131,7 @@ final class CloudAccount {
             if(data!=null){byte[] bytes=data.getBytes(StandardCharsets.UTF_8);c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");c.setFixedLengthStreamingMode(bytes.length);try(OutputStream out=c.getOutputStream()){out.write(bytes);}}
             int code=c.getResponseCode();
             if(code<200||code>=300){
+                if(path.contains("grant_type=refresh_token")&&(code==400||code==401||code==403))throw new SessionRejected();
                 if(code==401)throw new IOException("Sign-in expired or credentials not accepted. Sign out and sign in again.");
                 if(code==429)throw new IOException("Too many requests. Try again later.");
                 if(code==400||code==403||code==422||code==500){
@@ -107,6 +154,7 @@ final class CloudAccount {
     void login(String address,String password,boolean signup){
         if(busy||signedIn())return;
         if(!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()||password.length()<8){tell("Enter a valid email and at least 8 password characters");return;}
+        if(!refresh.isEmpty()&&!signedIn())clearSession();
         lastEmail=address;verificationEmail="";recoveryFlow=false;
         final String payload=obj("email",address,"password",password).toString();
         run(()->request("POST",signup?"/auth/v1/signup":"/auth/v1/token?grant_type=password","",payload),raw->{
@@ -168,12 +216,12 @@ final class CloudAccount {
             }
         });
     }
-    void manualBackup(){if(!signedIn()||busy)return;
+    void manualBackup(){if(!canUseSession())return;
         final String snapshot=app.db().toString();
         app.confirm("Save to your account?","Upload this device's bills, customer details, shop profile, inventory and signatures to "+email+". Only upload records you are authorized to store. Existing cloud backups are retained.",()->upload(snapshot,false));
     }
     private void upload(String snapshot,boolean automatic){
-        if(!signedIn()||busy)return;
+        if(!canUseSession())return;
         if(snapshot.getBytes(StandardCharsets.UTF_8).length>4_000_000){auto=false;status="Backup exceeds the 4 MB cloud limit. Use Drive export.";changed();tell(status);return;}
         final String auth=token,owner=userId;
         run(()->request("POST","/rest/v1/billnexa_backups",auth,obj("user_id",owner,"snapshot",new JSONObject(snapshot)).toString()),raw->{
@@ -182,7 +230,7 @@ final class CloudAccount {
         });
     }
     void restore(){
-        if(!signedIn()||busy)return;auto=false;pending=null;main.removeCallbacks(scheduled);
+        if(!canUseSession())return;auto=false;pending=null;main.removeCallbacks(scheduled);
         final String auth=token;
         run(()->request("GET","/rest/v1/billnexa_backups?select=snapshot,created_at&order=created_at.desc,id.desc&limit=1",auth,null),raw->{
             JSONArray rows=new JSONArray(raw);if(rows.length()==0){status="No cloud backup available";tell(status);return;}
@@ -199,11 +247,12 @@ final class CloudAccount {
     void disableAuto(){auto=false;pending=null;main.removeCallbacks(scheduled);status="Automatic backup paused";changed();}
     void onCommit(String snapshot){if(auto&&signedIn()&&!closed){pending=snapshot;main.removeCallbacks(scheduled);main.postDelayed(scheduled,3000);}}
     void logout(){
-        if(busy)return;app.drive.disableAuto();disableAuto();token="";userId="";email="";status="Signed out. Local data remains on this device.";changed();
+        if(busy)return;app.drive.disableAuto();final String access=token;clearSession();status="Signed out. Local data remains on this device.";changed();
+        if(!access.isEmpty())io.execute(()->{try{request("POST","/auth/v1/logout?scope=local",access,null);}catch(Exception ignored){main.post(()->tell("Signed out locally. Server logout could not be confirmed."));}});
     }
-    void deleteBackups(){if(!signedIn()||busy)return;app.confirm("Delete all cloud backups?","This removes all BillNexa cloud snapshots for "+email+". Local and Google Drive files remain. This does not delete your account.",()->{
+    void deleteBackups(){if(!canUseSession())return;app.confirm("Delete all cloud backups?","This removes all BillNexa cloud snapshots for "+email+". Local and Google Drive files remain. This does not delete your account.",()->{
         auto=false;pending=null;main.removeCallbacks(scheduled);final String auth=token,id=userId;
         run(()->request("DELETE","/rest/v1/billnexa_backups?user_id=eq."+id,auth,null),raw->{status="Cloud backups deleted";tell(status);});
     });}
-    void close(){closed=true;auto=false;token="";userId="";email="";pending=null;main.removeCallbacksAndMessages(null);io.shutdownNow();}
+    void close(){closed=true;auto=false;token="";userId="";email="";pending=null;main.removeCallbacksAndMessages(null);io.shutdown();}
 }
