@@ -2,11 +2,11 @@ BillNexa · PixelFire Studio
 
 Privacy Policy
 
-Development preview 4.0.10 — public distribution pending security and release testing.
+Development preview 4.0.11 — public distribution pending security and release testing.
 
 Developer and scope
 
-BillNexa is an offline invoice and billing application developed by Ravi Vadhiya (PixelFire Studio). This policy describes the development preview of the Android app, version 4.0.10.
+BillNexa is an offline invoice and billing application developed by Ravi Vadhiya (PixelFire Studio). This policy describes the development preview of the Android app, version 4.0.11.
 
 Information stored on your device
 
@@ -14,7 +14,7 @@ You may enter business and customer names, addresses, contact details, GSTIN, pr
 
 Advertising and choices
 
-Optional advertising: BillNexa includes the Start.io advertising SDK. If you enable ads, Start.io may collect and share device and advertising identifiers, IP address, approximate location inferred from IP, device/app information, diagnostics and ad interactions for advertising, measurement, fraud prevention and related purposes. BillNexa requests non-personalized ads and does not pass invoice, signature, customer, product or business records to the advertising SDK. No precise location permission is requested by BillNexa. Banners can appear on Home, bill history, customer and product directories, product bill studio, inventory, reports, quotations, templates and customer ledger, plus the saved-document Bill Ready action popup. Occasional full-screen display or video ads may appear at a completed-bill transition when the user chooses View all bills. They are frequency-limited and never required to create, save, print or download a bill. Bill editing, document preview, export, signature, settings and privacy screens remain ad-free. Advertising privacy choices are presented once on first launch and remembered. Eligible users who allow advertising may see banners automatically on subsequent app launches. You can decline or change your choice in More → Advertising privacy. If you withdraw, new banner and interstitial requests stop and the initialized SDK may remain active until the app process is fully closed. For additional rights and opt-out, see https://www.start.io/policy/privacy-policy/ and https://www.start.io/optout-right/ or contact privacy@start.io. Core billing works offline.
+Optional advertising: BillNexa includes the Start.io advertising SDK. If you enable ads, Start.io may collect and share device and advertising identifiers, IP address, approximate location inferred from IP, device/app information, diagnostics and ad interactions for advertising, measurement, fraud prevention and related purposes. BillNexa requests non-personalized ads and does not pass invoice, signature, customer, product or business records to the advertising SDK. No precise location permission is requested by BillNexa. Banners can appear on Home, bill history, customer and product directories, product bill studio, inventory, reports, quotations, templates and customer ledger, plus the saved-document Bill Ready action popup. Occasional full-screen display or video ads may appear at a completed-bill transition when the user chooses View all bills. They are frequency-limited and never required to create, save, print or download a bill. Bill editing, document preview, export, signature, settings and privacy screens remain ad-free. Advertising privacy choices appear as a non-blocking notice on Home until a choice is made, and the choice is remembered. No startup advertising consent dialog is shown. Eligible users who allow advertising may see banners automatically on subsequent app launches. You can decline or change your choice in More → Advertising privacy. If you withdraw, new banner and interstitial requests stop and the initialized SDK may remain active until the app process is fully closed. For additional rights and opt-out, see https://www.start.io/policy/privacy-policy/ and https://www.start.io/optout-right/ or contact privacy@start.io. Core billing works offline.
 
 Exports, sharing and printing
 

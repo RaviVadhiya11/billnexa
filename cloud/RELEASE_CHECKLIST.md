@@ -40,3 +40,6 @@ Start.io VIDEO interstitial is preloaded after successful new invoice saves with
 
 ## 4.0.10 mixed interstitial formats
 Use Start.io AUTOMATIC mode on alternating interstitial attempts (supports display or video depending on inventory) and VIDEO mode on the others. Retain one shared cap of three attempts/day, three completed invoices, three-minute gap and one-minute warm-up. No full-screen startup, return or surprise timed ads; startup remains eligible for banner ads after privacy consent. All bill actions remain available without viewing an ad. Test actual display/video fill and dismiss behavior on device. Debug builds remain test mode.
+
+## 4.0.11 non-blocking startup
+Remove startup modal ad privacy dialog. Inline Home notice offers equally styled Allow/Decline controls and policy link without blocking billing. Existing preferences retained; SDK stays off until affirmative choice; settings withdrawal remains. Signed preview built with existing release signing workflow. No store publication. Verify real device behavior and ad fill.
