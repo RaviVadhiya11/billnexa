@@ -22,7 +22,7 @@ final class AdBanner {
     private static String lastStatus="Not requested in this session";
     static String status(Context c) { return allowed(c)?(BuildConfig.DEBUG?"Test mode · ":"Live mode · ")+lastStatus:"Disabled by preference"; }
     private static void status(String value){lastStatus=value;android.util.Log.d("BillNexaAds",value);}
-    static boolean eligible(String screen){return java.util.Arrays.asList("home","invoices","customers","products","productstudio","inventory","reports","quotes","ledger","ready").contains(screen);}
+    static boolean eligible(String screen){return java.util.Arrays.asList("home","invoices","customers","products","productstudio","inventory","reports","quotes","ledger","templates","ready").contains(screen);}
     private static final String POLICY = "https://www.start.io/policy/privacy-policy/";
     private static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("billnexa_ad_preferences", Context.MODE_PRIVATE);
@@ -64,7 +64,8 @@ final class AdBanner {
             .setNegativeButton("Disable ads",(d,w)->{set(a,false);refresh.run();})
             .setPositiveButton("Enable ads",(d,w)->{set(a,true);refresh.run();}).show();
     }
-    static void attach(Activity a,LinearLayout parent,String screen) {
+    static void attach(Activity a,LinearLayout parent,String screen) {attach(a,parent,screen,0);}
+    private static void attach(Activity a,LinearLayout parent,String screen,int retry) {
         if(!eligible(screen))return;
         final String tag="billnexa-ad-slot";
         if(parent.findViewWithTag(tag)!=null)return;
@@ -90,7 +91,7 @@ final class AdBanner {
                 slot.addView(label,new LinearLayout.LayoutParams(-1,-2));
                 Banner banner=new Banner(a,new BannerListener(){
                     @Override public void onReceiveAd(View v){parent.post(()->{if(slot.isAttachedToWindow()&&allowed(a)){slot.setVisibility(View.VISIBLE);label.setVisibility(View.VISIBLE);status("Banner received");}});}
-                    @Override public void onFailedToReceiveAd(View v){parent.post(()->{if(slot.isAttachedToWindow()){slot.setVisibility(View.GONE);status("No banner returned (network or inventory)");}});}
+                    @Override public void onFailedToReceiveAd(View v){parent.post(()->{if(slot.isAttachedToWindow()){slot.setVisibility(View.GONE);status("No banner returned (network or inventory)");if(retry<1)parent.postDelayed(()->{if(parent.isAttachedToWindow()&&parent.getWindowVisibility()==View.VISIBLE&&allowed(a)&&!a.isFinishing()&&slot.getVisibility()==View.GONE){parent.removeView(slot);attach(a,parent,screen,retry+1);}},60000);}});}
                     @Override public void onImpression(View v){if(slot.isAttachedToWindow())status("Banner impression reported");}
                     @Override public void onClick(View v){}
                 });

@@ -1,7 +1,7 @@
 name: Build BillNexa APK
 on:
   push:
-    branches: [main]
+    branches: [main, billnexa-cloud-backup-v4]
   workflow_dispatch:
     inputs:
       signed_release:
@@ -13,6 +13,9 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-24.04
+    env:
+      BILLNEXA_CLOUD_URL: ${{ vars.BILLNEXA_CLOUD_URL }}
+      BILLNEXA_CLOUD_PUBLISHABLE_KEY: ${{ vars.BILLNEXA_CLOUD_PUBLISHABLE_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

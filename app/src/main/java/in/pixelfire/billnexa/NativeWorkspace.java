@@ -72,7 +72,7 @@ final class NativeWorkspace extends LinearLayout {
         ScrollView scroll=new ScrollView(activity);scroll.setFillViewport(true);scroll.setClipToPadding(false);body=col();pad(body,14);scroll.addView(body,new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));addView(scroll,new LayoutParams(LayoutParams.MATCH_PARENT,0,1));
         if("home".equals(screen))home();else if("invoices".equals(screen))history();else if("ledger".equals(screen))ledger();else settings();
         TextView credit=text("Development by Ravi Vadhiya",11,MUTED,false);credit.setGravity(Gravity.CENTER);credit.setMinHeight(dp(48));credit.setContentDescription("Development by Ravi Vadhiya, open Instagram profile");credit.setOnClickListener(v->actions.run("openDeveloperProfile()"));add(body,credit);
-        AdBanner.attach(activity,body,screen);
+        if(AdBanner.eligible(screen)){LinearLayout bannerArea=col();add(this,bannerArea);AdBanner.attach(activity,bannerArea,screen);}
         bar=row();bar.setBackgroundColor(NAVY);bar.setPadding(dp(4),dp(5),dp(4),dp(5));
         String[] labels={"Home","Bills","Customers","Items","More"},routes={"home","invoices","customers","products","settings"},icons={"⌂","▤","♙","▦","☷"};
         for(int i=0;i<labels.length;i++){final String target=routes[i];boolean active=screen.equals(target)||("ledger".equals(screen)&&"customers".equals(target));TextView t=text(icons[i]+"\n"+labels[i],13,active?NAVY:WHITE,true);t.setGravity(Gravity.CENTER);t.setMinHeight(dp(58));clickable(t,active?GOLD:NAVY,12,()->route(target));weight(bar,t);}add(this,bar);
@@ -81,7 +81,7 @@ final class NativeWorkspace extends LinearLayout {
         heading(body,"Business overview",data.optString("business").isEmpty()?"Manage your business, simply.":data.optString("business"));
         LinearLayout hero=col();pad(hero,20);GradientDrawable gradient=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff102746,0xff244b78});gradient.setCornerRadius(dp(22));hero.setBackground(gradient);add(hero,text("YOUR BILLING WORKSPACE",11,GOLD,true));gap(hero,8);add(hero,text("Make every sale count.",24,WHITE,true));gap(hero,8);add(hero,text("Create invoices, manage stock and track payments.",13,0xffd9e4f4,false));gap(hero,12);add(hero,button("+ Create invoice",true,()->actions.run("newInvoice()")));add(body,hero);gap(body,14);
         LinearLayout today=card(body);section(today,"Today at a glance");LinearLayout daily=row();metric(daily,"Today’s sales",data.optString("todaySales","₹0.00"),0xffe2ecfb);gap(daily,8);metric(daily,"Bills today",data.optString("todayCount","0"),0xfffff3d7);add(today,daily);gap(today,10);add(today,button(data.optInt("unpaidCount")+" bills with outstanding balances · View ledger",false,()->route("ledger")));section(body,"All-time performance");metrics("Total bills");
-        LinearLayout quick=card(body);section(quick,"Quick actions");
+        LinearLayout account=card(body);section(account,"BillNexa Cloud");add(account,text("Protect your bills with account backup or Google Drive.",13,MUTED,false));add(account,button("Cloud account · Login / Signup",true,()->route("cloudaccount")));LinearLayout quick=card(body);section(quick,"Quick actions");
         pair(quick,"Product Bill Studio",true,()->route("productstudio"),"New invoice",()->actions.run("newInvoice()"));
         pair(quick,"Backup & restore",false,()->route("backupsettings"),"Shop settings",()->route("profile"));
         pair(quick,"Customers",false,()->route("customers"),"Products & services",()->route("products"));
@@ -124,10 +124,10 @@ final class NativeWorkspace extends LinearLayout {
     private void addArrow(LinearLayout r){TextView t=text("›",25,0xff956315,true);r.addView(t,new LayoutParams(dp(22),LayoutParams.WRAP_CONTENT));}
     private void settings(){
         heading(body,"Settings","Manage your business, privacy and app preferences.");
-        LinearLayout c=card(body);surface(c,0xff17365c,16,0);add(c,text(data.optString("business").isEmpty()?"Your business":data.optString("business"),21,WHITE,true));gap(c,5);add(c,text("BillNexa · Version 3.4.1",13,GOLD,false));
+        LinearLayout c=card(body);surface(c,0xff17365c,16,0);add(c,text(data.optString("business").isEmpty()?"Your business":data.optString("business"),21,WHITE,true));gap(c,5);add(c,text("BillNexa · Version 4.0.0 preview",13,GOLD,false));
         settingsGroup("Business",new String[][]{{"Template Studio","30 bill designs and default template","templates"},{"Business profile","Shop name, logo and GSTIN","profile"},{"Saved signature","Draw or upload JPG / PNG signature","signature"},{"Inventory & stock","Product quantities","inventory"},{"Sales reports","Business performance","reports"},{"Quotations","Create estimates","quotes"},{"Customer ledger","Outstanding balances","ledger"}});
         LinearLayout ads=card(body);section(ads,"Advertising & privacy");add(ads,text("Optional browsing-screen banners · "+(AdBanner.allowed(activity)?"Enabled":"Disabled"),13,MUTED,false));gap(ads,5);add(ads,text(AdBanner.status(activity),12,MUTED,false));gap(ads,8);add(ads,button("Advertising preferences",false,()->actions.run("adPrivacy()")));
-        settingsGroup("Data & security",new String[][]{{"Backup & restore","Export and import local records","backupsettings"},{"Privacy & data controls","Manage or delete local data","datacontrols"}});
+        settingsGroup("Data & security",new String[][]{{"Cloud account","Login, signup and account backups","cloudaccount"},{"Backup & restore","Google Drive or local records","backupsettings"},{"Privacy & data controls","Manage or delete local data","datacontrols"}});
         settingsGroup("Legal & support",new String[][]{{"Privacy Policy","How information is handled","privacy"},{"Terms of Use","Usage rules","terms"},{"Help & FAQ","Common questions","help"},{"Contact Support","Email the developer","support"},{"About BillNexa","App information","about"}});
     }
 }

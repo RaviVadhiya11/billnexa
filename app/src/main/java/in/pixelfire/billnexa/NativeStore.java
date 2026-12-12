@@ -13,7 +13,7 @@ import java.util.*;
 
 final class NativeStore {
     private final AtomicFile file;
-    JSONObject db;
+    JSONObject db; java.util.function.Consumer<String> afterCommit;
     NativeStore(Context c){file=new AtomicFile(new File(c.getFilesDir(),"billnexa-native-v1.json"));}
     boolean exists(){return file.getBaseFile().exists()||new File(file.getBaseFile().getPath()+".bak").exists();}
     static JSONObject obj(Object... pairs){JSONObject o=new JSONObject();for(int i=0;i<pairs.length;i+=2)put(o,(String)pairs[i],pairs[i+1]);return o;}
@@ -29,7 +29,7 @@ final class NativeStore {
     static JSONObject empty(){return obj("version",1,"business",business(),"customers",new JSONArray(),"products",new JSONArray(),"invoices",new JSONArray(),"next",1);}
     static String read(InputStream in,int max)throws IOException{ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1){if(out.size()+n>max)throw new IOException("File too large");out.write(b,0,n);}return new String(out.toByteArray(),StandardCharsets.UTF_8);}
     void load()throws Exception{try(FileInputStream in=file.openRead()){JSONObject x=new JSONObject(read(in,40_000_000));validate(x);db=x;}}
-    void commit(JSONObject next)throws Exception{validate(next);byte[] bytes=next.toString().getBytes(StandardCharsets.UTF_8);if(bytes.length>40_000_000)throw new IOException("Local data limit reached. Export backup.");FileOutputStream out=file.startWrite();try{out.write(bytes);file.finishWrite(out);db=next;}catch(Exception e){file.failWrite(out);throw e;}}
+    void commit(JSONObject next)throws Exception{validate(next);byte[] bytes=next.toString().getBytes(StandardCharsets.UTF_8);if(bytes.length>40_000_000)throw new IOException("Local data limit reached. Export backup.");FileOutputStream out=file.startWrite();try{out.write(bytes);file.finishWrite(out);db=next;}catch(Exception e){file.failWrite(out);throw e;}if(afterCommit!=null)afterCommit.accept(next.toString());}
     static double n(JSONObject o,String k){double v=o.optDouble(k,0);return Double.isNaN(v)||Double.isInfinite(v)?0:Math.max(0,v);}
     static double round(double v){return BigDecimal.valueOf(v).setScale(2,RoundingMode.HALF_UP).doubleValue();}
     static double stockRound(double v){return Math.round(v*1000d)/1000d;}

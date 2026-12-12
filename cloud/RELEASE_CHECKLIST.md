@@ -1,0 +1,9 @@
+# BillNexa 4.0 cloud preview — do not publish yet
+
+Provision an isolated Supabase project (not DocNexa), apply billnexa_backups.sql, configure email confirmation, production SMTP, email password recovery, rate limits, and account deletion. Add the project HTTPS URL and **publishable** key to GitHub repository variables BILLNEXA_CLOUD_URL and BILLNEXA_CLOUD_PUBLISHABLE_KEY. Never use service_role or secret keys. Verify Data API grants and RLS with two independent test accounts, including denied cross-account read/write/delete and anonymous access. Test sign-up, verification, sign-in, snapshot save, failed network, backup deletion, restore on fresh install, sign out, expired session, account switching, process death, and upgrade of existing records.
+
+The implementation is account-scoped backup, not simultaneous editing synchronization. The session is kept in memory only. Auto-backup is explicit and only while the session remains active; snapshots remain until manually deleted. Before production add quota/retention controls, password reset UI, account deletion, account/workspace separation, conflict handling and secure persistent session refresh. Existing local records stay untouched unless the user confirms restore. Google Drive uses Android's document picker: the user must choose Drive and complete the save; there is no OAuth or automatic Drive sync.
+
+Ads remain optional and appear only on safe browsing screens and the saved-bill action popup. A bounded retry is not a guarantee of live demand. Do not add ads to authentication, consent, privacy, payment, signature or document editing dialogs. Validate SDK test-mode banner on a real device and live fill through Start.io analytics; never click live ads.
+
+Update public privacy policy, terms, store disclosures and data handling before release. Compile and test the debug APK first, then build a signed APK using the existing signing key. Never replace the live app with a debug-signed APK.
