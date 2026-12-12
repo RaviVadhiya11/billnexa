@@ -58,10 +58,12 @@ final class CloudAccount {
             try{
                 JSONObject r=new JSONObject(request("POST","/functions/v1/billnexa-paypal-status",auth,"{}"));
                 message=r.optString("message",message);
+                if(r.has("missing"))message+="\nMissing configuration: "+r.optJSONArray("missing");
+                if(r.has("checkout_enabled"))message+="\nLive checkout: "+(r.optBoolean("checkout_enabled")?"Enabled":"Disabled");
                 if(r.has("monthly"))message+="\nMonthly plan: "+(r.optBoolean("monthly")?"Verified":"Not verified")+"\nYearly plan: "+(r.optBoolean("yearly")?"Verified":"Not verified")+"\nWebhook: "+(r.optBoolean("webhook")?"Verified":"Not verified");
             }catch(Exception ignored){}
             final String result=message;
-            main.post(()->{if(!closed&&owner.equals(userId))tell(result);});
+            main.post(()->{if(!closed&&owner.equals(userId))new android.app.AlertDialog.Builder(app.a).setTitle("PayPal connection").setMessage(result).setPositiveButton("OK",null).show();});
         });
     }
     void checkPremium(){
