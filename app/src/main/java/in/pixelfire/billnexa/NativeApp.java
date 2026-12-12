@@ -229,11 +229,11 @@ final class NativeApp extends LinearLayout {
     String[] currencyLabels(){String[] labels=new String[CURRENCIES.length];for(int j=0;j<labels.length;j++){String code=CURRENCIES[j];labels[j]=code+" · "+java.util.Currency.getInstance(code).getDisplayName(Locale.ENGLISH);}return labels;}
     void chooseBillCurrency(){if(arr(draft,"items").length()>0||n(draft,"paid")>0){a.tell("Choose the currency before adding items or payments. Existing values cannot be converted automatically.");return;}new AlertDialog.Builder(a).setTitle("Invoice currency").setItems(currencyLabels(),(d,w)->{put(draft,"currency",CURRENCIES[w]);show("edit");}).show();}
     void accountPopup(){
-        if(!CloudAccount.configured()||cloud.busy()){navigate("cloudaccount");return;}
+        if(!CloudAccount.configured()||cloud.busy()||cloud.awaitingCode()){navigate("cloudaccount");return;}
         LinearLayout form=col();form.setPadding(dp(20),dp(16),dp(20),dp(16));
         LinearLayout hero=col();hero.setPadding(dp(18),dp(18),dp(18),dp(18));bg(hero,NAVY,18);
         add(hero,txt("BILLNEXA  ·  CLOUD",13,GOLD,true));add(hero,txt("Your business, protected.",25,WHITE,true));add(hero,txt("Sign in to save and recover your billing workspace.",14,0xffd9e4f6,false));add(form,hero);gap(form,16);
-        EditText email=field(form,"Email address","",TEXT|android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        EditText email=field(form,"Email address",cloud.lastEmail(),TEXT|android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         EditText password=field(form,"Password","",TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);password.setSingleLine(true);
         ScrollView scroll=new ScrollView(a);scroll.addView(form);
         AlertDialog dialog=new AlertDialog.Builder(a).setView(scroll).create();
@@ -243,25 +243,53 @@ final class NativeApp extends LinearLayout {
         btn(form,"Forgot password?",false,()->{String e=val(email);dialog.dismiss();navigate("cloudaccount");cloudCodeDialog(true,e);});
         btn(form,"Continue offline",false,dialog::dismiss);dialog.show();
     }
-    void cloudAccount(){title("BillNexa Cloud","Secure account · Billing workspace");LinearLayout hero=card(body);bg(hero,NAVY,18);add(hero,txt("BILLNEXA  ·  CLOUD",13,GOLD,true));add(hero,txt("Your bills. Your account.",24,WHITE,true));add(hero,txt("Recover saved records after reinstalling BillNexa.",14,0xffd9e4f6,false));LinearLayout c=card(body);add(c,txt(cloud.description(),14,INK,true));if(!CloudAccount.configured()){add(c,txt("Cloud service is not configured in this build. Use Drive backup until it is available.",14,MUTED,false));btn(c,"Drive backup",true,()->show("backupsettings"));return;}if(cloud.busy()){add(c,txt("Cloud request in progress…",14,MUTED,false));return;}if(!cloud.signedIn()){EditText email=field(c,"Email address","",TEXT|android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS),pass=field(c,"Password","",TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);pass.setSingleLine(true);add(c,txt("Use your verified email. Passwords are not stored by the app. Sign in again after closing the app process.",12,MUTED,false));btn(c,"Login",true,()->cloud.login(val(email),pass.getText().toString(),false));btn(c,"Create account",false,()->cloud.login(val(email),pass.getText().toString(),true));btn(c,"Verify email code",false,()->cloudCodeDialog(false,val(email)));btn(c,"Forgot password?",false,()->cloudCodeDialog(true,val(email)));btn(c,"Continue offline",false,()->show("home"));}else{btn(c,"Backup now",true,()->cloud.manualBackup());btn(c,"Restore latest backup",false,()->cloud.restore());btn(c,cloud.automatic()?"Pause automatic backup":"Enable automatic backup",false,()->{if(cloud.automatic())cloud.disableAuto();else cloud.enableAuto();});add(c,txt("Backup copies are not real-time multi-device sync. The latest saved snapshot can replace this device after confirmation. Automatic backup stops when the session ends.",12,MUTED,false));btn(c,"Sign out",false,()->confirm("Sign out?","Local bills stay on this device; automatic backups stop.",()->cloud.logout()));btn(c,"Delete my cloud backups",false,()->cloud.deleteBackups());}btn(body,"Privacy Policy",false,()->show("privacy"));}
+    void cloudAccount(){title("BillNexa Cloud","Secure account · Billing workspace");LinearLayout hero=card(body);bg(hero,NAVY,18);add(hero,txt("BILLNEXA  ·  CLOUD",13,GOLD,true));add(hero,txt("Your bills. Your account.",24,WHITE,true));add(hero,txt("Recover saved records after reinstalling BillNexa.",14,0xffd9e4f6,false));LinearLayout c=card(body);add(c,txt(cloud.description(),14,INK,true));if(!CloudAccount.configured()){add(c,txt("Cloud service is not configured in this build. Use Drive backup until it is available.",14,MUTED,false));btn(c,"Drive backup",true,()->show("backupsettings"));return;}if(cloud.busy()){add(c,txt("Cloud request in progress…",14,MUTED,false));return;}if(cloud.awaitingCode()){verificationPanel(c);btn(body,"Privacy Policy",false,()->show("privacy"));return;}if(!cloud.signedIn()){EditText email=field(c,"Email address",cloud.lastEmail(),TEXT|android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS),pass=field(c,"Password","",TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);pass.setSingleLine(true);add(c,txt("Use your verified email. Passwords are not stored by the app. Sign in again after closing the app process.",12,MUTED,false));btn(c,"Login",true,()->cloud.login(val(email),pass.getText().toString(),false));btn(c,"Create account",false,()->cloud.login(val(email),pass.getText().toString(),true));btn(c,"Verify email code",false,()->cloudCodeDialog(false,val(email)));btn(c,"Forgot password?",false,()->cloudCodeDialog(true,val(email)));btn(c,"Continue offline",false,()->show("home"));}else{btn(c,"Backup now",true,()->cloud.manualBackup());btn(c,"Restore latest backup",false,()->cloud.restore());btn(c,cloud.automatic()?"Pause automatic backup":"Enable automatic backup",false,()->{if(cloud.automatic())cloud.disableAuto();else cloud.enableAuto();});add(c,txt("Backup copies are not real-time multi-device sync. The latest saved snapshot can replace this device after confirmation. Automatic backup stops when the session ends.",12,MUTED,false));btn(c,"Sign out",false,()->confirm("Sign out?","Local bills stay on this device; automatic backups stop.",()->cloud.logout()));btn(c,"Delete my cloud backups",false,()->cloud.deleteBackups());}btn(body,"Privacy Policy",false,()->show("privacy"));}
     void cloudCodeDialog(boolean recovery,String initialEmail){
-        LinearLayout content=col();content.setPadding(dp(20),dp(10),dp(20),dp(10));
-        EditText email=field(content,"Account email",initialEmail,TEXT|android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        EditText code=field(content,recovery?"Recovery code":"Email verification code","",android.text.InputType.TYPE_CLASS_NUMBER);
-        EditText password=recovery?field(content,"New password","",TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD):null;
+        cloud.openCode(initialEmail,recovery);
+    }
+    void verificationPanel(LinearLayout c){
+        final boolean recovery=cloud.recovering();
+        final String email=cloud.codeEmail();
+        LinearLayout badge=col();badge.setPadding(dp(14),dp(14),dp(14),dp(14));bg(badge,0xffe6edf6,14);
+        TextView step=txt(recovery?"ACCOUNT RECOVERY":"STEP 2 OF 2  ·  EMAIL VERIFICATION",12,INK,true);step.setGravity(Gravity.CENTER);add(badge,step);
+        TextView icon=txt("✉",36,NAVY,true);icon.setGravity(Gravity.CENTER);add(badge,icon);add(c,badge);gap(c,14);
+        add(c,txt(recovery?"Reset your password":"Check your email",24,INK,true));
+        add(c,txt(email,15,INK,true));
+        add(c,txt(recovery?"Request a recovery code and enter it with your new password.":"Enter the one-time code sent to this email. Use the newest code.",14,MUTED,false));
+        gap(c,8);
+        EditText code=field(c,"Verification code (OTP)","",android.text.InputType.TYPE_CLASS_NUMBER);
+        code.setSingleLine(true);code.setHint("000000");code.setTextSize(30);code.setGravity(Gravity.CENTER);
+        code.setLetterSpacing(0.18f);code.setMinHeight(dp(72));
+        code.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(10)});
+        code.setContentDescription("Email verification code, enter all digits");
+        EditText password=recovery?field(c,"New password (8+ characters)","",TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD):null;
         if(password!=null)password.setSingleLine(true);
-        add(content,txt(recovery?"Request a recovery email first, then enter the code and new password.":"Enter the one-time code sent to your email when you signed up.",13,MUTED,false));
-        ScrollView scroll=new ScrollView(a);scroll.addView(content);
-        AlertDialog.Builder b=new AlertDialog.Builder(a).setTitle(recovery?"Reset password":"Verify email").setView(scroll).setNegativeButton("Cancel",null).setPositiveButton(recovery?"Update password":"Verify",(d,w)->{if(recovery)cloud.resetPassword(val(email),val(code),password.getText().toString());else cloud.verifyEmail(val(email),val(code));});
-        if(recovery)b.setNeutralButton("Send code",(d,w)->cloud.requestRecovery(val(email)));else b.setNeutralButton("Resend code",(d,w)->cloud.resendVerification(val(email)));
-        b.show();
+        EditText repeat=recovery?field(c,"Confirm new password","",TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD):null;
+        if(repeat!=null)repeat.setSingleLine(true);
+        TextView submit=button(recovery?"Reset password":"Verify & continue",true,()->{
+            if(!val(code).matches("[0-9]{6,10}")){code.setError("Enter the full verification code");return;}
+            if(recovery){
+                String p=password.getText().toString();
+                if(p.length()<8){password.setError("At least 8 characters");return;}
+                if(!p.equals(repeat.getText().toString())){repeat.setError("Passwords do not match");return;}
+                cloud.resetPassword(email,val(code),p);
+            }else cloud.verifyEmail(email,val(code));
+        });add(c,submit);gap(c,10);
+        TextView resend=button(recovery?"Send recovery code":"Resend verification code",false,()->{if(recovery)cloud.requestRecovery(email);else cloud.resendVerification(email);});
+        add(c,resend);gap(c,8);
+        final String resendTitle=recovery?"Send recovery code":"Resend verification code";
+        final Runnable countdown=new Runnable(){public void run(){if(!resend.isAttachedToWindow()||!"cloudaccount".equals(screen)||!cloud.awaitingCode())return;long seconds=cloud.resendSeconds();resend.setEnabled(seconds==0);resend.setAlpha(seconds==0?1f:0.55f);resend.setText(seconds==0?resendTitle:"Request new code in "+seconds+"s");if(seconds>0)resend.postDelayed(this,1000);}};
+        resend.post(countdown);
+        add(c,txt("Didn't receive it? Check Inbox and Spam. Never share your security code.",13,MUTED,false));gap(c,8);
+        btn(c,"Change email / Back to login",false,cloud::cancelCode);
+        btn(c,"Continue offline",false,()->show("home"));
     }
     void closeCloud(){store.afterCommit=null;cloud.close();}
     void restore(String raw){safe(()->{JSONObject x=new JSONObject(raw);validate(x);confirm("Restore backup?","Replace all current data with this backup?",()->safe(()->{store.commit(x);editing=false;draft=null;show("home");a.tell("Backup restored");}));});}
     void dataControls(){title("Privacy & data controls","Local records are stored on this device.");btn(body,"Export backup",false,()->a.saveNativeBackup(db().toString()));btn(body,"Delete all local data",true,()->confirm("Permanently delete all data?","Business, customer, product, invoice and signature data will be removed. Exported copies remain.",()->safe(()->{store.commit(empty());a.clearLegacyAndExports();editing=false;draft=null;show("home");})));btn(body,"Privacy Policy",false,()->show("privacy"));}
     void policy(String title,String file){title(title,"BillNexa · Offline information");safe(()->{try(java.io.InputStream in=a.getAssets().open(file)){add(card(body),txt(read(in,200000),15,INK,false));}});}
     void support(){title("Contact Support","PixelFire Studio");btn(body,"Email support",true,()->a.openExternal("mailto:business@pixelfirestudio.in?subject=BillNexa%20Support"));btn(body,"Copy email",false,()->{android.content.ClipboardManager m=(android.content.ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);if(m!=null)m.setPrimaryClip(ClipData.newPlainText("Support","business@pixelfirestudio.in"));a.tell("Email copied");});add(body,txt("business@pixelfirestudio.in\nDo not include sensitive customer records.",14,MUTED,false));}
-    void about(){title("About BillNexa","Version 4.0.1 · Development preview");add(card(body),txt("PixelFire Studio\nOffline billing, stock, reports, quotations and PDF/JPG exports.\nNo account or payment processing. Optional Start.io browsing-screen ads require internet. Tax compliance must be verified independently.",15,INK,false));btn(body,"Privacy Policy",false,()->show("privacy"));btn(body,"Terms of Use",false,()->show("terms"));}
+    void about(){title("About BillNexa","Version 4.0.2 · Development preview");add(card(body),txt("PixelFire Studio\nOffline billing, stock, reports, quotations and PDF/JPG exports.\nNo account or payment processing. Optional Start.io browsing-screen ads require internet. Tax compliance must be verified independently.",15,INK,false));btn(body,"Privacy Policy",false,()->show("privacy"));btn(body,"Terms of Use",false,()->show("terms"));}
     void back(){if(editing)navigate("home");else if(!"home".equals(screen))show("home");else a.finish();}
     static final class SignaturePad extends View {
         JSONArray strokes=new JSONArray();JSONArray current;final boolean draw;final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);

@@ -17,6 +17,30 @@ final class CloudAccount {
     private String token="", userId="", email="", status="Sign in to protect your records";
     private boolean busy=false, auto=false, closed=false;
     private String pending=null;
+    private String verificationEmail="", lastEmail="";
+    private boolean recoveryFlow=false;
+    private long lastCodeRequest=-60000;
+    boolean awaitingCode(){return !verificationEmail.isEmpty()&&!signedIn();}
+    boolean recovering(){return recoveryFlow;}
+    String codeEmail(){return verificationEmail;}
+    String lastEmail(){return lastEmail;}
+    long resendSeconds(){return Math.max(0,(60000-(android.os.SystemClock.elapsedRealtime()-lastCodeRequest)+999)/1000);}
+    void cancelCode(){if(busy)return;verificationEmail="";recoveryFlow=false;status="Sign in to protect your records";changed();}
+    void openCode(String address,boolean recovery){
+        if(busy||signedIn())return;
+        if(!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()){tell("Enter your valid account email first");return;}
+        lastEmail=address;verificationEmail=address;recoveryFlow=recovery;
+        status=recovery?"Request a recovery code to change your password.":"Enter the verification code from your email.";
+        changed();
+    }
+    private void acceptSession(JSONObject j,String address)throws Exception{
+        JSONObject u=j.optJSONObject("user");String access=j.optString("access_token","");
+        String id=u==null?"":u.optString("id","");
+        if(access.isEmpty()||!id.matches("[0-9a-fA-F-]{36}"))throw new IOException("No valid account session returned");
+        token=access;userId=id;email=u.optString("email",address);lastEmail=email;auto=false;pending=null;
+        verificationEmail="";recoveryFlow=false;status="Signed in. Checking for previous backups.";
+        main.post(()->{if(!closed&&signedIn()&&!busy)lookup();});
+    }
     private final Runnable scheduled=()->{if(auto&&pending!=null&&!busy&&!closed){String data=pending;pending=null;upload(data,true);}};
     CloudAccount(NativeApp app){this.app=app;}
     static boolean configured(){return BuildConfig.CLOUD_URL.matches("https://[a-z0-9]+\\.supabase\\.co")&&!BuildConfig.CLOUD_KEY.isEmpty();}
@@ -38,7 +62,9 @@ final class CloudAccount {
             final String response=result, failure=error;
             main.post(()->{
                 if(closed)return;busy=false;
-                if(failure!=null){status=failure;auto=false;pending=null;tell(failure);}
+                if(failure!=null){status=failure;auto=false;pending=null;
+                    if(failure.startsWith("Email not verified")&&!lastEmail.isEmpty()&&!signedIn()){verificationEmail=lastEmail;recoveryFlow=false;}
+                    tell(failure);}
                 else try{done.run(response);}catch(Exception e){status="Cloud response could not be processed";auto=false;pending=null;tell(status);}
                 changed();if(auto&&pending!=null){main.removeCallbacks(scheduled);main.postDelayed(scheduled,3000);}
             });
@@ -57,10 +83,12 @@ final class CloudAccount {
             if(code<200||code>=300){
                 if(code==401)throw new IOException("Sign-in expired or credentials not accepted. Sign out and sign in again.");
                 if(code==429)throw new IOException("Too many requests. Try again later.");
-                if(code==403)throw new IOException("Cloud access not authorized.");
-                if(code==400||code==422||code==500){
+                if(code==400||code==403||code==422||code==500){
                     String reason="";try(InputStream in=c.getErrorStream()){if(in!=null){JSONObject e=new JSONObject(NativeStore.read(in,16384));reason=e.optString("error_code",e.optString("code",""));}}catch(Exception ignored){}
-                    if("email_not_confirmed".equals(reason))throw new IOException("Email not verified. Open Verify email code or resend the code.");
+                    if("email_not_confirmed".equals(reason))throw new IOException("Email not verified. Enter your code or request a new one.");
+                    if("otp_expired".equals(reason))throw new IOException("The code is invalid or expired. Request a new code and try again.");
+                    if("invalid_credentials".equals(reason))throw new IOException("Email or password is incorrect.");
+                    if(code==403)throw new IOException("Verification failed or access not authorized. Check your code.");
                     if("over_email_send_rate_limit".equals(reason))throw new IOException("Email rate limit reached. Try again later.");
                     if("email_address_not_authorized".equals(reason))throw new IOException("Email service has not authorized this address.");
                     if(code==500)throw new IOException("Email or cloud service error. Contact support.");
@@ -75,49 +103,56 @@ final class CloudAccount {
     void login(String address,String password,boolean signup){
         if(busy||signedIn())return;
         if(!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()||password.length()<8){tell("Enter a valid email and at least 8 password characters");return;}
+        lastEmail=address;verificationEmail="";recoveryFlow=false;
         final String payload=obj("email",address,"password",password).toString();
         run(()->request("POST",signup?"/auth/v1/signup":"/auth/v1/token?grant_type=password","",payload),raw->{
-            JSONObject j=new JSONObject(raw);JSONObject u=j.optJSONObject("user");
-            String access=j.optString("access_token","");String id=u==null?"":u.optString("id","");
-            if(access.isEmpty()||!id.matches("[0-9a-fA-F-]{36}")){
-                status=signup?"Verification requested. Check Inbox and Spam, or use Resend code.":"No active session returned";tell(status);return;
+            JSONObject j=new JSONObject(raw);
+            if(signup&&j.optString("access_token","").isEmpty()){
+                verificationEmail=address;recoveryFlow=false;lastCodeRequest=android.os.SystemClock.elapsedRealtime();
+                status="Verification requested. Enter the latest code from your inbox.";tell(status);return;
             }
-            token=access;userId=id;email=u.optString("email",address);auto=false;pending=null;
-            status="Signed in. Checking for previous backups.";
-            main.post(()->{if(!closed&&signedIn()&&!busy)lookup();});
+            acceptSession(j,address);
         });
     }
+    private boolean maySendCode(String address){
+        if(busy||signedIn())return false;
+        if(!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()){tell("Enter your account email");return false;}
+        if(resendSeconds()>0){tell("Please wait "+resendSeconds()+" seconds before requesting another code");return false;}
+        lastEmail=address;lastCodeRequest=android.os.SystemClock.elapsedRealtime();return true;
+    }
     void resendVerification(String address){
-        if(busy||signedIn())return;
-        if(!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()){tell("Enter your account email");return;}
-        run(()->request("POST","/auth/v1/resend","",obj("email",address,"type","signup").toString()),raw->{status="Verification email requested. Check Inbox and Spam.";tell(status);});
+        if(!maySendCode(address))return;
+        verificationEmail=address;recoveryFlow=false;
+        run(()->request("POST","/auth/v1/resend","",obj("email",address,"type","signup").toString()),raw->{
+            status="Verification email requested. Enter the newest code from Inbox or Spam.";tell(status);
+        });
     }
     void requestRecovery(String address){
-        if(busy||signedIn())return;
-        if(!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()){tell("Enter your account email");return;}
+        if(!maySendCode(address))return;
+        verificationEmail=address;recoveryFlow=true;
         run(()->request("POST","/auth/v1/recover","",obj("email",address).toString()),raw->{
-            status="If this account exists, a recovery email will be sent. Enter the code from your email.";
-            tell(status);
+            status="If this account exists, a recovery email will be sent. Enter the code and your new password.";tell(status);
         });
     }
     void verifyEmail(String address,String code){
         if(busy||signedIn())return;
-        if(!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()||!code.matches("[0-9]{6,10}")){tell("Enter your email and verification code");return;}
+        if(!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()||!code.matches("[0-9]{6,10}")){tell("Enter your email and the complete verification code");return;}
+        lastEmail=address;verificationEmail=address;recoveryFlow=false;
         run(()->request("POST","/auth/v1/verify","",obj("email",address,"token",code,"type","email").toString()),raw->{
-            JSONObject j=new JSONObject(raw);String access=j.optString("access_token","");
-            if(access.isEmpty()){status="Email verification response did not include a session";tell(status);return;}
-            status="Email verified. Sign in with your password.";tell(status);
+            acceptSession(new JSONObject(raw),address);tell("Email verified. Welcome to BillNexa Cloud!");
         });
     }
     void resetPassword(String address,String code,String password){
         if(busy||signedIn())return;
         if(!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()||!code.matches("[0-9]{6,10}")||password.length()<8){tell("Enter your email, recovery code and a new password of at least 8 characters");return;}
+        lastEmail=address;verificationEmail=address;recoveryFlow=true;
         run(()->{
             JSONObject j=new JSONObject(request("POST","/auth/v1/verify","",obj("email",address,"token",code,"type","recovery").toString()));
             String recovery=j.optString("access_token","");
             if(recovery.isEmpty())throw new IOException("Recovery session unavailable");
-            return request("PUT","/auth/v1/user",recovery,obj("password",password).toString());
-        },raw->{status="Password updated. Sign in with your new password.";tell(status);});
+            try{return request("PUT","/auth/v1/user",recovery,obj("password",password).toString());}
+            catch(Exception e){throw new IOException("Password change failed. Request a new recovery code and try again.");}
+        },raw->{verificationEmail="";recoveryFlow=false;status="Password updated. Sign in with your new password.";tell(status);});
     }
     private void lookup(){
         final String auth=token;

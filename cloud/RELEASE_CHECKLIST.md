@@ -13,3 +13,6 @@ In Authentication → Email Templates, set Confirm signup and Reset password to 
 
 ## 4.0.1 preview
 Header account entry, custom login dialog, resend signup verification, and 30 currency choices (two-decimal billing only). Currency is stored with each new bill and product; legacy records default to INR. Dashboard and ledger use the selected workspace currency, with history rows displaying individual currency. Test PDF/print/export for each currency, reports, catalogue restrictions, and verify existing records remain INR. No FX conversion. Debug ads remain test-only; verify signed release on device. Brevo delivery must be checked separately.
+
+## 4.0.2 OTP flow
+Signup without a session now transitions directly into a dedicated verification panel. Unconfirmed login also routes there. Email is retained in memory, with resend cooldown, numeric code input, inline validation and automatic session acceptance after successful verification. Recovery has separate password and confirmation fields. Test valid/invalid/expired code, resend, already-registered email, recovery, back navigation and restore. No credentials persisted. Account deletion, persistent secure session refresh, signed release and actual delivery/restore verification remain required.
