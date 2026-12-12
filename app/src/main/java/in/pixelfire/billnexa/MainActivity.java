@@ -178,6 +178,7 @@ public class MainActivity extends Activity {
         }catch(Exception|OutOfMemoryError e){runOnUiThread(()->tell("Could not generate HD JPG"));}});
     }
     private void printPdf(JSONObject data,int pages){
+        if(app==null||!app.premiumRequired("Print A4"))return;
         PrintManager pm=(PrintManager)getSystemService(PRINT_SERVICE);
         if(pm==null){tell("Print service unavailable");return;}
         try{pm.print(data.optString("number","Invoice"),new PrintDocumentAdapter(){

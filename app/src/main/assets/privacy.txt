@@ -2,11 +2,11 @@ BillNexa · PixelFire Studio
 
 Privacy Policy
 
-Development preview 4.0.11 — public distribution pending security and release testing.
+Development preview 4.0.13 — public distribution pending security and release testing.
 
 Developer and scope
 
-BillNexa is an offline invoice and billing application developed by Ravi Vadhiya (PixelFire Studio). This policy describes the development preview of the Android app, version 4.0.11.
+BillNexa is an offline invoice and billing application developed by Ravi Vadhiya (PixelFire Studio). This policy describes the development preview of the Android app, version 4.0.13.
 
 Information stored on your device
 

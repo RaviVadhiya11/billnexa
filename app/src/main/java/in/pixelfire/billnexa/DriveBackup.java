@@ -34,7 +34,7 @@ final class DriveBackup {
     private String rememberedEmail="",rememberedId="";
     private long lastAttempt=0;
     DriveBackup(NativeApp app){this.app=app;prefs=app.a.getSharedPreferences("billnexa_drive_connection",Context.MODE_PRIVATE);rememberedEmail=prefs.getString("email","");rememberedId=prefs.getString("permissionId","");lastBackup=prefs.getLong("lastBackup",0);}
-    void resume(){if(!closed&&!busy()&&!connected()&&!rememberedEmail.isEmpty()&&!rememberedId.isEmpty()&&(lastAttempt==0||android.os.SystemClock.elapsedRealtime()-lastAttempt>60000))connectInternal(true);}
+    void resume(){if(!app.cloud.isPremium())return;if(!closed&&!busy()&&!connected()&&!rememberedEmail.isEmpty()&&!rememberedId.isEmpty()&&(lastAttempt==0||android.os.SystemClock.elapsedRealtime()-lastAttempt>60000))connectInternal(true);}
     boolean remembersAccount(){return !rememberedEmail.isEmpty()&&!rememberedId.isEmpty();}
     void forget(){if(busy())return;prefs.edit().clear().apply();rememberedEmail="";rememberedId="";lastBackup=0;auto=false;status="Saved connection removed";changed();}
     boolean connected(){return !token.isEmpty()&&!folder.isEmpty();}
@@ -45,7 +45,7 @@ final class DriveBackup {
     String lastSaved(){return lastBackup==0?"No successful backup recorded":new java.text.SimpleDateFormat("dd MMM yyyy, HH:mm",Locale.getDefault()).format(new Date(lastBackup));}
     void changed(){if(!closed&&"drivesettings".equals(app.screen))app.show("drivesettings");}
     void tell(String s){if(!closed)app.a.tell(s);}
-    void connect(){connectInternal(false);}
+    void connect(){if(app.premiumRequired("Google Drive Studio"))connectInternal(false);}
     private void connectInternal(boolean quiet){
         if(closed||busy()||connected())return;
         silent=quiet;lastAttempt=android.os.SystemClock.elapsedRealtime();
@@ -126,7 +126,7 @@ final class DriveBackup {
     interface Work {String run(String access,String parent)throws Exception;}
     interface Done {void accept(String result);}
     private void perform(Work task,Done done,boolean background){
-        if(closed)return;
+        if(closed||!app.cloud.isPremium())return;
         if(!connected()){tell("Connect Google Drive first");return;}
         if(pending>=3||(!background&&busy())){auto=false;status="Drive busy; automatic backup paused. Use Backup now after current saves.";changed();tell(status);return;}
         final String access=token,parent=folder;pending++;status="Saving or reading Google Drive…";changed();
@@ -137,17 +137,17 @@ final class DriveBackup {
                 changed();tell(error);});}
         });
     }
-    void enableAuto(){
+    void enableAuto(){if(!app.premiumRequired("Automatic Drive backup"))return;
         if(!connected()||busy())return;
         app.confirm("Save new bills automatically?","Newly saved or edited bills will be copied as PDF and a complete JSON backup to "+account+" while this Drive connection is active. Copies remain in your Drive. This is not continuous background synchronization.",()->{auto=true;status="Automatic bill backup enabled for this session";changed();});
     }
     void disableAuto(){auto=false;status=connected()?"Automatic backup paused":"Not connected";changed();}
-    void billSaved(JSONObject bill,String snapshot){if(auto&&connected()){final String pdf=payload(bill).toString();save(pdf,snapshot,true);}}
-    void saveBill(JSONObject bill){
+    void billSaved(JSONObject bill,String snapshot){if(app.cloud.isPremium()&&auto&&connected()){final String pdf=payload(bill).toString();save(pdf,snapshot,true);}}
+    void saveBill(JSONObject bill){if(!app.premiumRequired("Save PDF to Google Drive"))return;
         if(!connected()){app.a.tell("Connect Drive in Google Drive Studio, or use Download PDF and choose Drive.");app.navigate("drivesettings");return;}
         final String pdf=payload(bill).toString();save(pdf,null,false);
     }
-    void backupNow(){final String snapshot=app.db().toString();app.confirm("Back up to Google Drive?","Save all local bills and business records to "+account+". Keep this Drive folder private.",()->save(null,snapshot,false));}
+    void backupNow(){if(!app.premiumRequired("Google Drive backup"))return;final String snapshot=app.db().toString();app.confirm("Back up to Google Drive?","Save all local bills and business records to "+account+". Keep this Drive folder private.",()->save(null,snapshot,false));}
     private void save(String pdf,String snapshot,boolean background){
         perform((access,parent)->{
             String time=stamp();
@@ -157,7 +157,7 @@ final class DriveBackup {
             return snapshot!=null?(pdf!=null?"Bill PDF and full backup saved":"Full backup saved"):"Bill PDF saved";
         },result->{lastBackup=System.currentTimeMillis();prefs.edit().putLong("lastBackup",lastBackup).apply();status=result;if(!background&&!app.a.isFinishing()&&!app.a.isDestroyed())new AlertDialog.Builder(app.a).setTitle("✓ Saved to Google Drive").setMessage(result+" in your BillNexa folder.\n"+account).setPositiveButton("Done",null).show();else tell(result);},background);
     }
-    void restoreLatest(){
+    void restoreLatest(){if(!app.premiumRequired("Direct Drive restore"))return;
         if(!connected()||busy())return;auto=false;
         perform((access,parent)->{
             String q="'"+id(parent)+"' in parents and trashed = false and appProperties has { key='billnexaKind' and value='backup' }";
