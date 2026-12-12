@@ -11,8 +11,8 @@ android {
         targetSdk 36
         versionCode 20
         versionName '4.0.0'
-        buildConfigField 'String', 'CLOUD_URL', groovy.json.JsonOutput.toJson(System.getenv('BILLNEXA_CLOUD_URL') ?: '')
-        buildConfigField 'String', 'CLOUD_KEY', groovy.json.JsonOutput.toJson(System.getenv('BILLNEXA_CLOUD_PUBLISHABLE_KEY') ?: '')
+        buildConfigField 'String', 'CLOUD_URL', groovy.json.JsonOutput.toJson(System.getenv('BILLNEXA_CLOUD_URL') ?: 'https://fzuaqwcnfsoiiduhoach.supabase.co')
+        buildConfigField 'String', 'CLOUD_KEY', groovy.json.JsonOutput.toJson(System.getenv('BILLNEXA_CLOUD_PUBLISHABLE_KEY') ?: 'sb_publishable_xYO5xFOtt4NfO1uqPZGaHg_uqi8OeAn')
     }
     signingConfigs {
         if (releaseSigned) {
