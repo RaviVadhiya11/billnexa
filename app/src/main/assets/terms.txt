@@ -2,7 +2,7 @@ BillNexa · PixelFire Studio
 
 Terms of Use
 
-Updated 6 December 2026
+Updated 12 December 2026
 
 Using BillNexa
 
@@ -14,7 +14,7 @@ You are responsible for checking prices, quantities, discounts, GST rates, GSTIN
 
 Your business data
 
-You retain ownership of your business records. You are responsible for having a lawful basis to store and share customer information, protecting your device, checking recipient details and maintaining secure backups. Deleting app data or uninstalling the app may permanently remove local records.
+You retain ownership of your business records. You are responsible for having a lawful basis to store and share customer information, protecting your device, checking recipient details and maintaining secure backups. Deleting app data or uninstalling the app may permanently remove local records. Optional Supabase and Google Drive backup are not real-time collaboration. Check successful upload and keep independent copies. Account deletion removes cloud account backups; local and Drive exports require separate deletion.
 
 Inventory and reports
 

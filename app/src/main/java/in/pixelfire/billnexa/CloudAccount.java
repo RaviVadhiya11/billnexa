@@ -139,6 +139,7 @@ final class CloudAccount {
                     if("email_not_confirmed".equals(reason))throw new IOException("Email not verified. Enter your code or request a new one.");
                     if("otp_expired".equals(reason))throw new IOException("The code is incorrect or expired. Request a new code and use all 8 digits from the latest email.");
                     if("invalid_credentials".equals(reason))throw new IOException("Email or password is incorrect.");
+                    if(code==403&&path.contains("/functions/v1/delete-billnexa-account"))throw new IOException("Account deletion not authorized. Check your password and try again.");
                     if(code==403)throw new IOException("Verification failed or access not authorized. Check your code.");
                     if("over_email_send_rate_limit".equals(reason))throw new IOException("Email rate limit reached. Try again later.");
                     if("email_address_not_authorized".equals(reason))throw new IOException("Email service has not authorized this address.");
@@ -249,6 +250,17 @@ final class CloudAccount {
     void logout(){
         if(busy)return;app.drive.disableAuto();final String access=token;clearSession();status="Signed out. Local data remains on this device.";changed();
         if(!access.isEmpty())io.execute(()->{try{request("POST","/auth/v1/logout?scope=local",access,null);}catch(Exception ignored){main.post(()->tell("Signed out locally. Server logout could not be confirmed."));}});
+    }
+    void deleteAccount(String password,String confirmation){
+        if(!canUseSession()||!"DELETE".equals(confirmation)||password.isEmpty())return;
+        if(app.drive.busy()){tell("Finish pending Drive operations first");return;}
+        auto=false;pending=null;main.removeCallbacks(scheduled);app.drive.disableAuto();
+        final String access=token;
+        run(()->request("POST","/functions/v1/delete-billnexa-account",access,obj("password",password,"confirm","DELETE").toString()),raw->{
+            if(!new JSONObject(raw).optBoolean("deleted",false))throw new IOException("Account deletion not confirmed");
+            clearSession();app.drive.disconnect();lastEmail="";verificationEmail="";status="Cloud account deleted. Local bills and exported copies remain.";
+            tell(status);
+        });
     }
     void deleteBackups(){if(!canUseSession())return;app.confirm("Delete all cloud backups?","This removes all BillNexa cloud snapshots for "+email+". Local and Google Drive files remain. This does not delete your account.",()->{
         auto=false;pending=null;main.removeCallbacks(scheduled);final String auth=token,id=userId;
