@@ -32,6 +32,6 @@ Deno.serve(async(req)=>{
   const required=["PAYMENT.SALE.COMPLETED","PAYMENT.SALE.REFUNDED","PAYMENT.SALE.REVERSED","BILLING.SUBSCRIPTION.ACTIVATED","BILLING.SUBSCRIPTION.CANCELLED","BILLING.SUBSCRIPTION.SUSPENDED","BILLING.SUBSCRIPTION.EXPIRED","BILLING.SUBSCRIPTION.PAYMENT.FAILED","BILLING.SUBSCRIPTION.UPDATED"];
   const names=(wh?.event_types||[]).map((e:{name:string})=>e.name);
   const webhook=wh?.url===expected&&(names.includes("*")||required.every(n=>names.includes(n)));
-  return reply({ready:monthly&&yearly&&webhook,monthly,yearly,webhook,checkout_enabled:false,message:monthly&&yearly&&webhook?"PayPal configuration verified; checkout pending final integration":"Check plan and webhook configuration"});
+  return reply({ready:monthly&&yearly&&webhook,monthly,yearly,webhook,checkout_enabled:monthly&&yearly&&webhook&&env("PAYPAL_CHECKOUT_ENABLED")==="true",message:monthly&&yearly&&webhook?"PayPal plans and webhook verified":"Check plan and webhook configuration"});
  }catch(_){return reply({ready:false,checkout_enabled:false,message:"Unable to verify PayPal configuration"});}
 });
