@@ -77,27 +77,23 @@ final class AdBanner {
         dialog.setOnCancelListener(v->{if(first){set(a,false);refresh.run();}});
         currentChoice=new java.lang.ref.WeakReference<>(dialog);dialog.show();
     }
-    // Inline, non-modal first-time choice. No SDK initialization until permission.
+    // A single non-blocking choice in the normal banner area, never a dashboard card.
     static boolean needsChoice(Context c){return !accountBlocked&&!prefs(c).contains("allowed");}
     static void inlineChoice(Activity a,LinearLayout parent,Runnable refresh){
         if(!needsChoice(a))return;
         LinearLayout card=new LinearLayout(a);card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(a,14),dp(a,12),dp(a,14),dp(a,12));
-        android.graphics.drawable.GradientDrawable shape=new android.graphics.drawable.GradientDrawable();
-        shape.setColor(0xffffffff);shape.setCornerRadius(dp(a,14));shape.setStroke(dp(a,1),0xffdfe5ee);card.setBackground(shape);
-        TextView heading=new TextView(a);heading.setText("Advertising privacy");heading.setTextColor(0xff10223e);heading.setTextSize(15);heading.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);
-        card.addView(heading,new LinearLayout.LayoutParams(-1,-2));
-        TextView detail=new TextView(a);detail.setText("BillNexa uses Start.io for banner and occasional full-screen ads. Device identifiers, IP address and ad interactions may be used for advertising and measurement. Billing works without ads. Change your choice anytime in More.");detail.setTextSize(12);detail.setTextColor(0xff53627a);detail.setPadding(0,dp(a,6),0,dp(a,6));card.addView(detail,new LinearLayout.LayoutParams(-1,-2));
-        TextView link=new TextView(a);link.setText("Start.io privacy policy");link.setTextColor(0xff315c8b);link.setTextSize(12);link.setMinHeight(dp(a,40));link.setGravity(Gravity.CENTER_VERTICAL);link.setOnClickListener(v->policy(a));link.setFocusable(true);card.addView(link,new LinearLayout.LayoutParams(-1,-2));
+        card.setPadding(dp(a,10),dp(a,6),dp(a,10),dp(a,4));card.setBackgroundColor(0xfff7f9fc);
+        TextView detail=new TextView(a);detail.setText("Allow non-personalized Start.io ads? Start.io may process device/advertising IDs, IP address, app/device details and ad interactions for advertising and measurement. Billing works without ads.");detail.setTextSize(12);detail.setTextColor(0xff334660);card.addView(detail,new LinearLayout.LayoutParams(-1,-2));
+        TextView link=new TextView(a);link.setText("Ad privacy details · change in More");link.setTextColor(0xff315c8b);link.setTextSize(12);link.setMinHeight(dp(a,48));link.setGravity(Gravity.CENTER_VERTICAL);link.setOnClickListener(v->policy(a));link.setFocusable(true);card.addView(link,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout row=new LinearLayout(a);row.setOrientation(LinearLayout.HORIZONTAL);
         for(boolean allow:new boolean[]{false,true}){
-            TextView b=new TextView(a);b.setText(allow?"Allow":"Decline");b.setTextSize(14);b.setTextColor(0xff10223e);b.setGravity(Gravity.CENTER);b.setMinHeight(dp(a,48));
-            android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(0xffe6edf6);bg.setCornerRadius(dp(a,10));b.setBackground(bg);
+            TextView b=new TextView(a);b.setText(allow?"Allow ads":"No thanks");b.setTextSize(13);b.setTextColor(0xff10223e);b.setGravity(Gravity.CENTER);b.setMinHeight(dp(a,48));
+            PremiumUi.action(b,0xffe6edf6,10);
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(a,3),0,dp(a,3),0);row.addView(b,lp);
-            b.setFocusable(true);b.setOnClickListener(v->{set(a,allow);parent.removeView(card);refresh.run();});
+            b.setFocusable(true);b.setOnClickListener(v->{if(!needsChoice(a))return;set(a,allow);parent.removeView(card);refresh.run();});
         }
         card.addView(row,new LinearLayout.LayoutParams(-1,-2));
-        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.bottomMargin=dp(a,12);parent.addView(card,cp);
+        parent.addView(card,new LinearLayout.LayoutParams(-1,-2));
     }
     static void attach(Activity a,LinearLayout parent,String screen) {attach(a,parent,screen,0);}
     private static void attach(Activity a,LinearLayout parent,String screen,int retry) {

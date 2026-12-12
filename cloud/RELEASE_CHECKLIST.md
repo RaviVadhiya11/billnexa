@@ -55,3 +55,6 @@ Shared native stateful backgrounds for normal actions and selected controls. Sig
 
 ## 4.0.20 Native studio redesign
 Shared Canvas-drawn navigation and tool icons, gold gradient primary actions, consistent card surfaces, redesigned dashboard with today's real sales and labeled all-time balances, compact quick-tool grid, recent bill status, native page title hierarchy, smaller cloud sign-in header, and premium membership icon treatment. Preserve existing routes, account/OTP, PayPal logic, ad consent, billing persistence and local quota. No new paid features or changes to payment processing. Validate device layout, large font, all routes and signed APK before publication.
+
+## 4.0.21 Ad-area cleanup
+Remove large first-time advertising choice from scrolling business dashboard. Place concise, non-modal, balanced Allow ads / No thanks choice in the usual bottom banner area only on Home. Keep previous consent choices and SDK gate, no initialization before affirmative permission, no change to personalized ads setting, premium blocking, or interstitial caps. Once accepted, request banner immediately; no repeat first-time notice. Preserve privacy policy and settings control. Actual SDK disclosure may still be presented by Start.io; do not disable it. Live fill and device tests pending.

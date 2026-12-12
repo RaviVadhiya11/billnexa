@@ -110,7 +110,7 @@ final class NativeWorkspace extends LinearLayout {
         ScrollView scroll=new ScrollView(activity);scroll.setFillViewport(true);scroll.setClipToPadding(false);body=col();pad(body,14);scroll.addView(body,new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));addView(scroll,new LayoutParams(LayoutParams.MATCH_PARENT,0,1));
         if("home".equals(screen))home();else if("invoices".equals(screen))history();else if("ledger".equals(screen))ledger();else settings();
         TextView credit=text("Development by Ravi Vadhiya",11,MUTED,false);credit.setGravity(Gravity.CENTER);credit.setMinHeight(dp(48));credit.setContentDescription("Development by Ravi Vadhiya, open Instagram profile");credit.setOnClickListener(v->actions.run("openDeveloperProfile()"));add(body,credit);
-        if(AdBanner.eligible(screen)){LinearLayout bannerArea=col();add(this,bannerArea);AdBanner.attach(activity,bannerArea,screen);}
+        if(AdBanner.eligible(screen)){LinearLayout bannerArea=col();add(this,bannerArea);if("home".equals(screen)&&AdBanner.needsChoice(activity))AdBanner.inlineChoice(activity,bannerArea,()->AdBanner.attach(activity,bannerArea,screen));else AdBanner.attach(activity,bannerArea,screen);}
         bar=StudioDesign.nav(activity,screen,this::route);add(this,bar);
     }
     private LinearLayout toolTile(String icon,String title,String detail,int tint,Runnable action){
@@ -122,7 +122,7 @@ final class NativeWorkspace extends LinearLayout {
     private void home(){
         String business=data.optString("business");boolean pro=data.optBoolean("premium");
         add(body,text("WORKSPACE  /  OVERVIEW",10,0xff956315,true));gap(body,3);
-        heading(body,business.isEmpty()?"Business overview":business,"Your business at a glance");AdBanner.inlineChoice(activity,body,()->show(data));
+        heading(body,business.isEmpty()?"Business overview":business,"Your business at a glance");
         LinearLayout hero=col();pad(hero,17);hero.setBackground(StudioDesign.gradient(activity,22,0xff10233f,0xff214b77,0xff102742));
         LinearLayout top=row();weight(top,text("SALES TODAY  ·  "+data.optString("currency","INR"),11,GOLD,true));StudioDesign.Icon chart=new StudioDesign.Icon(activity,"chart",GOLD);top.addView(chart,new LayoutParams(dp(27),dp(27)));add(hero,top);
         TextView sales=text(data.optString("todaySales"),30,WHITE,true);sales.setMaxLines(2);add(hero,sales);gap(hero,5);add(hero,text(data.optString("todayCount","0")+" bills today · "+data.optInt("unpaidCount")+" outstanding bills",12,0xffd9e4f4,false));gap(hero,12);
@@ -172,7 +172,7 @@ final class NativeWorkspace extends LinearLayout {
     private void addArrow(LinearLayout r){TextView t=text("›",25,0xff956315,true);r.addView(t,new LayoutParams(dp(22),LayoutParams.WRAP_CONTENT));}
     private void settings(){
         heading(body,"Settings","Manage your business, privacy and app preferences.");
-        LinearLayout c=card(body);surface(c,0xff17365c,16,0);add(c,text(data.optString("business").isEmpty()?"Your business":data.optString("business"),21,WHITE,true));gap(c,5);add(c,text("BillNexa · Version 4.0.20 preview",13,GOLD,false));
+        LinearLayout c=card(body);surface(c,0xff17365c,16,0);add(c,text(data.optString("business").isEmpty()?"Your business":data.optString("business"),21,WHITE,true));gap(c,5);add(c,text("BillNexa · Version 4.0.21 preview",13,GOLD,false));
         settingsGroup("Business",new String[][]{{"Template Studio","3 free · 27 Premium designs","templates"},{"Business profile","Shop name, logo and GSTIN","profile"},{"Saved signature","Draw or upload JPG / PNG signature","signature"},{"Inventory & stock","Product quantities","inventory"},{"Sales reports","Business performance","reports"},{"Quotations","Create estimates","quotes"},{"Customer ledger","Outstanding balances","ledger"}});
         LinearLayout ads=card(body);section(ads,"Advertising privacy");add(ads,text("Manage privacy choices for automatic banners and occasional display or video advertisements.",13,MUTED,false));gap(ads,5);if(BuildConfig.DEBUG)add(ads,text(AdBanner.status(activity),12,MUTED,false));gap(ads,8);add(ads,button("Privacy choices",false,()->actions.run("adPrivacy()")));
         settingsGroup("Membership",new String[][]{{"BillNexa Premium","Unlimited billing · Print · Drive · Ad-free","premium"}});
