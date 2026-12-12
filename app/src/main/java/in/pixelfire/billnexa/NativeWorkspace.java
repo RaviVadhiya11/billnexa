@@ -61,14 +61,52 @@ final class NativeWorkspace extends LinearLayout {
         LinearLayout first=row();metric(first,"Total sales",data.optString("sales"),0xffe2ecfb);gap(first,8);metric(first,"Received",data.optString("paid"),0xffddf5e9);add(body,first);gap(body,8);
         LinearLayout second=row();metric(second,"Outstanding",data.optString("due"),0xffffede4);gap(second,8);metric(second,fourth,"home".equals(screen)?data.optString("count","0"):String.valueOf(rows().length()),0xfffff3d7);add(body,second);gap(body,14);
     }
+    // Compact action toolbar: all controls remain accessible without large secondary rows.
+    private void compactHeader(){
+        LinearLayout shell=col();
+        GradientDrawable gradient=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff07162e,0xff122947,0xff091a32});shell.setBackground(gradient);
+        LinearLayout header=row();header.setPadding(dp(10),dp(8),dp(8),dp(8));header.setMinimumHeight(dp(64));
+        int width=getResources().getConfiguration().screenWidthDp;
+        ImageView logo=new ImageView(activity);logo.setImageResource(R.drawable.billnexa_logo);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        if(width>=360){header.addView(logo,new LayoutParams(dp(32),dp(32)));gap(header,5);}
+        LinearLayout brand=col();TextView name=text("BILLNEXA",width>=400?18:15,GOLD,true);name.setSingleLine(true);name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        if(android.os.Build.VERSION.SDK_INT>=26)name.setAutoSizeTextTypeUniformWithConfiguration(10,18,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        add(brand,name);TextView sub=text("BUSINESS BILLING",8,0xffc5d4ea,true);sub.setSingleLine(true);sub.setEllipsize(android.text.TextUtils.TruncateAt.END);add(brand,sub);weight(header,brand);gap(header,3);
+        boolean signed=data.optBoolean("signedIn"),premium=data.optBoolean("premium");
+        String currency=data.optString("currency","INR");
+        int left=Math.max(0,Math.min(3,data.optInt("remainingBills",3)));
+        header.addView(topAction("account",signed?"Account":"Sign in",signed?"My Cloud Account":"Login or sign up",false,()->actions.run("cloudPopup()")),new LayoutParams(dp(48),dp(52)));gap(header,3);
+        header.addView(topAction("currency",currency,"Currency settings, "+currency,false,()->actions.run("currencySettings()")),new LayoutParams(dp(48),dp(52)));gap(header,3);
+        header.addView(topAction("premium",premium?"PRO":left+"/3 left",premium?"Premium active":"Premium, "+left+" of 3 free bills remaining",true,()->route("premium")),new LayoutParams(dp(52),dp(52)));gap(header,3);
+        header.addView(topAction("new","New bill","Create new bill",false,()->actions.run("newInvoice()")),new LayoutParams(dp(48),dp(52)));
+        add(shell,header);
+        View accent=new View(activity);GradientDrawable goldLine=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xff9e6d22,0xfff5c65e,0xffffe8a3,0xffb78431});accent.setBackground(goldLine);shell.addView(accent,new LayoutParams(-1,dp(2)));add(this,shell);
+    }
+    private LinearLayout topAction(String icon,String label,String description,boolean premium,Runnable action){
+        LinearLayout chip=col();chip.setGravity(Gravity.CENTER);chip.setPadding(dp(1),dp(4),dp(1),dp(4));chip.setMinimumHeight(dp(48));
+        GradientDrawable tile=new GradientDrawable(GradientDrawable.Orientation.TL_BR,premium?new int[]{0xff5a3d19,0xff29304a}:new int[]{0xff233c5c,0xff12253e});tile.setCornerRadius(dp(12));tile.setStroke(dp(1),premium?GOLD:0xff405675);
+        chip.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33ffffff),tile,null));chip.setContentDescription(description);chip.setFocusable(true);chip.setClickable(true);chip.setOnClickListener(v->action.run());
+        ToolbarGlyph glyph=new ToolbarGlyph(activity,icon,premium?GOLD:0xffe0ebfa);chip.addView(glyph,new LayoutParams(dp(23),dp(23)));
+        TextView caption=text(label,10,premium?GOLD:0xffe0ebfa,true);caption.setGravity(Gravity.CENTER);caption.setSingleLine(true);caption.setEllipsize(android.text.TextUtils.TruncateAt.END);caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);add(chip,caption);
+        return chip;
+    }
+    private static final class ToolbarGlyph extends View{
+        final String kind;final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        ToolbarGlyph(Activity a,String type,int color){super(a);kind=type;paint.setColor(color);paint.setStrokeWidth(1.8f);paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);}
+        @Override protected void onDraw(android.graphics.Canvas canvas){
+            super.onDraw(canvas);float size=Math.min(getWidth(),getHeight());canvas.save();canvas.translate((getWidth()-size)/2f,(getHeight()-size)/2f);canvas.scale(size/24f,size/24f);paint.setStyle(android.graphics.Paint.Style.STROKE);
+            if("account".equals(kind)){canvas.drawCircle(12,7,3.7f,paint);canvas.drawRoundRect(4,13,20,22,4,4,paint);}
+            else if("currency".equals(kind)){canvas.drawCircle(12,12,9,paint);canvas.drawOval(8,3,16,21,paint);canvas.drawLine(3,12,21,12,paint);}
+            else if("premium".equals(kind)){android.graphics.Path crown=new android.graphics.Path();crown.moveTo(3,6);crown.lineTo(8,11);crown.lineTo(12,3);crown.lineTo(16,11);crown.lineTo(21,6);crown.lineTo(19,18);crown.lineTo(5,18);crown.close();paint.setStyle(android.graphics.Paint.Style.FILL);canvas.drawPath(crown,paint);canvas.drawRoundRect(5,20,19,22,1,1,paint);}
+            else{canvas.drawRoundRect(5,3,19,21,3,3,paint);canvas.drawLine(8,12,16,12,paint);canvas.drawLine(12,8,12,16,paint);}
+            canvas.restore();
+        }
+    }
     void show(JSONObject snapshot){
         data=snapshot;String next=snapshot.optString("screen");
         if(!next.equals(screen)){query="";filter="all";sort="recent";limit=40;}
         screen=next;results=null;removeAllViews();
-        LinearLayout header=row();pad(header,12);header.setBackgroundColor(NAVY);
-        ImageView logo=new ImageView(activity);logo.setImageResource(R.drawable.billnexa_logo);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);header.addView(logo,new LayoutParams(dp(48),dp(48)));gap(header,8);
-        LinearLayout brand=col();add(brand,text("BILLNEXA",22,GOLD,true));add(brand,text("PREMIUM BUSINESS BILLING",9,0xfff7e0a6,true));weight(header,brand);
-        TextView create=button("+ New bill",true,()->actions.run("newInvoice()"));header.addView(create,new LayoutParams(LayoutParams.WRAP_CONTENT,LayoutParams.WRAP_CONTENT));add(this,header);LinearLayout accountBar=row();pad(accountBar,8);accountBar.setBackgroundColor(NAVY);TextView accountButton=button(data.optBoolean("signedIn")?"My Cloud Account":"Login / Sign up",true,()->actions.run("cloudPopup()"));weight(accountBar,accountButton);gap(accountBar,8);TextView currencyButton=button(data.optString("currency","INR")+" · Currency",false,()->actions.run("currencySettings()"));weight(accountBar,currencyButton);add(this,accountBar);if("home".equals(screen)){LinearLayout member=row();member.setBackgroundColor(NAVY);member.setPadding(dp(8),0,dp(8),dp(8));weight(member,button(data.optBoolean("premium")?"★ Premium active":"★ Premium · "+data.optInt("remainingBills",3)+"/3 free bills left",true,()->route("premium")));add(this,member);}
+        compactHeader();
         ScrollView scroll=new ScrollView(activity);scroll.setFillViewport(true);scroll.setClipToPadding(false);body=col();pad(body,14);scroll.addView(body,new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));addView(scroll,new LayoutParams(LayoutParams.MATCH_PARENT,0,1));
         if("home".equals(screen))home();else if("invoices".equals(screen))history();else if("ledger".equals(screen))ledger();else settings();
         TextView credit=text("Development by Ravi Vadhiya",11,MUTED,false);credit.setGravity(Gravity.CENTER);credit.setMinHeight(dp(48));credit.setContentDescription("Development by Ravi Vadhiya, open Instagram profile");credit.setOnClickListener(v->actions.run("openDeveloperProfile()"));add(body,credit);
@@ -124,7 +162,7 @@ final class NativeWorkspace extends LinearLayout {
     private void addArrow(LinearLayout r){TextView t=text("›",25,0xff956315,true);r.addView(t,new LayoutParams(dp(22),LayoutParams.WRAP_CONTENT));}
     private void settings(){
         heading(body,"Settings","Manage your business, privacy and app preferences.");
-        LinearLayout c=card(body);surface(c,0xff17365c,16,0);add(c,text(data.optString("business").isEmpty()?"Your business":data.optString("business"),21,WHITE,true));gap(c,5);add(c,text("BillNexa · Version 4.0.17 preview",13,GOLD,false));
+        LinearLayout c=card(body);surface(c,0xff17365c,16,0);add(c,text(data.optString("business").isEmpty()?"Your business":data.optString("business"),21,WHITE,true));gap(c,5);add(c,text("BillNexa · Version 4.0.18 preview",13,GOLD,false));
         settingsGroup("Business",new String[][]{{"Template Studio","3 free · 27 Premium designs","templates"},{"Business profile","Shop name, logo and GSTIN","profile"},{"Saved signature","Draw or upload JPG / PNG signature","signature"},{"Inventory & stock","Product quantities","inventory"},{"Sales reports","Business performance","reports"},{"Quotations","Create estimates","quotes"},{"Customer ledger","Outstanding balances","ledger"}});
         LinearLayout ads=card(body);section(ads,"Advertising privacy");add(ads,text("Manage privacy choices for automatic banners and occasional display or video advertisements.",13,MUTED,false));gap(ads,5);if(BuildConfig.DEBUG)add(ads,text(AdBanner.status(activity),12,MUTED,false));gap(ads,8);add(ads,button("Privacy choices",false,()->actions.run("adPrivacy()")));
         settingsGroup("Membership",new String[][]{{"BillNexa Premium","Unlimited billing · Print · Drive · Ad-free","premium"}});
