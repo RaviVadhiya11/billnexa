@@ -66,7 +66,7 @@ final class AdBanner {
         if(existing!=null&&existing.isShowing())return;
         if(a.isFinishing()||a.isDestroyed()||(first&&prefs(a).contains("allowed")))return;
         AlertDialog dialog=new AlertDialog.Builder(a).setTitle(first?"Your privacy choices":"Advertising privacy")
-            .setMessage("BillNexa is supported by Start.io banner and occasional full-screen video advertising. Start.io may process device and advertising identifiers, IP address, app/device information and ad interactions for advertising and measurement. We request non-personalized ads and do not share bills, customer records or signatures with the ad SDK. You can decline and still use billing. Change your choice later in More → Advertising privacy.")
+            .setMessage("BillNexa is supported by Start.io banner and occasional full-screen display or video advertising. Start.io may process device and advertising identifiers, IP address, app/device information and ad interactions for advertising and measurement. We request non-personalized ads and do not share bills, customer records or signatures with the ad SDK. You can decline and still use billing. Change your choice later in More → Advertising privacy.")
             .setNegativeButton("Decline", (d,w)->{set(a,false);refresh.run();})
             .setPositiveButton("Allow", (d,w)->{set(a,true);refresh.run();})
             .setNeutralButton("Privacy policy",null).create();

@@ -9,7 +9,7 @@ import com.startapp.sdk.adsbase.StartAppAd;
 import com.startapp.sdk.adsbase.adlisteners.AdEventListener;
 import com.startapp.sdk.adsbase.adlisteners.AdDisplayListener;
 
-/** Full-screen video is optional, preloaded, and shown only at a completed bill transition. */
+/** Full-screen display/video ads are optional, preloaded, and shown only at a completed bill transition. */
 final class BillCompletionAds {
     private static final long INTERVAL=180000L, LOAD_INTERVAL=120000L, SESSION_WARMUP=60000L;
     private static final int BILLS_PER_AD=3, DAILY_CAP=3;
@@ -36,11 +36,13 @@ final class BillCompletionAds {
         lastLoad=now;loading=true;
         try{
             final StartAppAd next=new StartAppAd(activity);cached=next;
-            next.loadAd(StartAppAd.AdMode.VIDEO,new AdEventListener(){
-                @Override public void onReceiveAd(Ad ad){activity.runOnUiThread(()->{if(cached!=next||closed)return;loading=false;ready=available();log("Completion video loaded");});}
-                @Override public void onFailedToReceiveAd(Ad ad){activity.runOnUiThread(()->{if(cached!=next||closed)return;loading=false;ready=false;log("Completion video unavailable");});}
+            // Automatic supports display and video creatives. Alternate with an explicit video request.
+            final StartAppAd.AdMode mode=(dailyCount()%2==0)?StartAppAd.AdMode.AUTOMATIC:StartAppAd.AdMode.VIDEO;
+            next.loadAd(mode,new AdEventListener(){
+                @Override public void onReceiveAd(Ad ad){activity.runOnUiThread(()->{if(cached!=next||closed)return;loading=false;ready=available();log("Completion interstitial loaded");});}
+                @Override public void onFailedToReceiveAd(Ad ad){activity.runOnUiThread(()->{if(cached!=next||closed)return;loading=false;ready=false;log("Completion interstitial unavailable");});}
             });
-        }catch(RuntimeException|LinkageError ex){loading=false;ready=false;cached=null;log("Completion video load unavailable");}
+        }catch(RuntimeException|LinkageError ex){loading=false;ready=false;cached=null;log("Completion interstitial load unavailable");}
     }
     // Never called from a load callback, on app launch, during editing, export, or a timer.
     void afterBillListTransition(){
@@ -53,13 +55,13 @@ final class BillCompletionAds {
         completed=0;prefs.edit().putString("day",day()).putInt("shown",dailyCount()+1).putLong("last",wall).apply();
         try{
             boolean shown=ad.showAd(new AdDisplayListener(){
-                @Override public void adDisplayed(Ad value){log("Completion video displayed");}
-                @Override public void adHidden(Ad value){activity.runOnUiThread(()->{showing=false;log("Completion video closed");});}
-                @Override public void adNotDisplayed(Ad value){activity.runOnUiThread(()->{showing=false;log("Completion video not displayed");});}
+                @Override public void adDisplayed(Ad value){log("Completion interstitial displayed");}
+                @Override public void adHidden(Ad value){activity.runOnUiThread(()->{showing=false;log("Completion interstitial closed");});}
+                @Override public void adNotDisplayed(Ad value){activity.runOnUiThread(()->{showing=false;log("Completion interstitial not displayed");});}
                 @Override public void adClicked(Ad value){}
             });
             if(!shown)showing=false;
-        }catch(RuntimeException|LinkageError ex){showing=false;log("Completion video skipped");}
+        }catch(RuntimeException|LinkageError ex){showing=false;log("Completion interstitial skipped");}
     }
     void close(){closed=true;cached=null;ready=false;loading=false;}
 }
