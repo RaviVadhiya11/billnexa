@@ -7,3 +7,6 @@ The implementation is account-scoped backup, not simultaneous editing synchroniz
 Ads remain optional and appear only on safe browsing screens and the saved-bill action popup. A bounded retry is not a guarantee of live demand. Do not add ads to authentication, consent, privacy, payment, signature or document editing dialogs. Validate SDK test-mode banner on a real device and live fill through Start.io analytics; never click live ads.
 
 Update public privacy policy, terms, store disclosures and data handling before release. Compile and test the debug APK first, then build a signed APK using the existing signing key. Never replace the live app with a debug-signed APK.
+
+## Email code setup (required before release)
+In Authentication → Email Templates, set Confirm signup and Reset password to include the six-digit code `{{ .Token }}`. Use an authenticated custom SMTP sender for public users. The app now has Verify email code and Forgot password dialogs. Test both with real inboxes, including expired codes, before distributing. Account deletion, persistent session refresh, and isolated local workspaces still require implementation.

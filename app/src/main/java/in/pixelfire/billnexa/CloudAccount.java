@@ -80,6 +80,33 @@ final class CloudAccount {
             main.post(()->{if(!closed&&signedIn()&&!busy)lookup();});
         });
     }
+    void requestRecovery(String address){
+        if(busy||signedIn())return;
+        if(!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()){tell("Enter your account email");return;}
+        run(()->request("POST","/auth/v1/recover","",obj("email",address).toString()),raw->{
+            status="If this account exists, a recovery email will be sent. Enter the code from your email.";
+            tell(status);
+        });
+    }
+    void verifyEmail(String address,String code){
+        if(busy||signedIn())return;
+        if(!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()||!code.matches("[0-9]{6,10}")){tell("Enter your email and verification code");return;}
+        run(()->request("POST","/auth/v1/verify","",obj("email",address,"token",code,"type","email").toString()),raw->{
+            JSONObject j=new JSONObject(raw);String access=j.optString("access_token","");
+            if(access.isEmpty()){status="Email verification response did not include a session";tell(status);return;}
+            status="Email verified. Sign in with your password.";tell(status);
+        });
+    }
+    void resetPassword(String address,String code,String password){
+        if(busy||signedIn())return;
+        if(!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()||!code.matches("[0-9]{6,10}")||password.length()<8){tell("Enter your email, recovery code and a new password of at least 8 characters");return;}
+        run(()->{
+            JSONObject j=new JSONObject(request("POST","/auth/v1/verify","",obj("email",address,"token",code,"type","recovery").toString()));
+            String recovery=j.optString("access_token","");
+            if(recovery.isEmpty())throw new IOException("Recovery session unavailable");
+            return request("PUT","/auth/v1/user",recovery,obj("password",password).toString());
+        },raw->{status="Password updated. Sign in with your new password.";tell(status);});
+    }
     private void lookup(){
         final String auth=token;
         run(()->request("GET","/rest/v1/billnexa_backups?select=created_at&order=created_at.desc,id.desc&limit=1",auth,null),raw->{
