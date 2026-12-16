@@ -213,5 +213,7 @@ public class MainActivity extends Activity {
         if(request==PICK_LOGO){LogoResult callback=logoResult;logoResult=null;if(uri==null||callback==null)return;pdfWorker.execute(()->{try{String image=imageLogo(uri);runOnUiThread(()->callback.accept(image));}catch(Exception|OutOfMemoryError e){runOnUiThread(()->tell("Could not read logo"));}});}
     }
     @Override public void onBackPressed(){if(app!=null)app.back();else super.onBackPressed();}
-    @Override protected void onDestroy(){migrationFinished=true;stopMigration();pdfWorker.shutdown();super.onDestroy();}
+    @Override protected void onPause(){AdBanner.pause(this);super.onPause();}
+    @Override protected void onResume(){super.onResume();AdBanner.resume(this);}
+    @Override protected void onDestroy(){AdBanner.destroy(this);migrationFinished=true;stopMigration();pdfWorker.shutdown();super.onDestroy();}
 }

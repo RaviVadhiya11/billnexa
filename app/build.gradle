@@ -9,8 +9,8 @@ android {
         applicationId 'in.pixelfire.billnexa'
         minSdk 23
         targetSdk 36
-        versionCode 19
-        versionName '3.4.1'
+        versionCode 20
+        versionName '3.5.0'
     }
     signingConfigs {
         if (releaseSigned) {
@@ -34,5 +34,6 @@ android {
 }
 
 dependencies {
-    implementation 'com.startapp:inapp-sdk:5.5.2'
+    implementation 'com.google.android.gms:play-services-ads:25.4.0'
+    implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
 }

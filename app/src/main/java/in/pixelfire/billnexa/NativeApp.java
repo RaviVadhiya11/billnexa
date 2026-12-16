@@ -103,10 +103,7 @@ final class NativeApp extends LinearLayout {
         pair(content,"Create new bill",()->{d.dismiss();newBill(str(i,"kind"));},"View all bills",()->{d.dismiss();show(quote(i)?"quotes":"invoices");});
         btn(content,"Close",false,d::dismiss);
         int available=getResources().getDisplayMetrics().heightPixels;outer.addView(scroll,new LayoutParams(-1,Math.min(dp(390),(int)(available*0.46f))));
-        LinearLayout ads=col();ads.setPadding(0,dp(8),0,dp(8));add(outer,ads);
         d.setContentView(outer);d.show();android.view.Window window=d.getWindow();if(window!=null){window.setBackgroundDrawableResource(android.R.color.transparent);int width=getResources().getDisplayMetrics().widthPixels;int height=getResources().getDisplayMetrics().heightPixels;window.setLayout(Math.min(width-dp(12),dp(520)),-2);if(outer.getHeight()>height*0.9f)window.setLayout(Math.min(width-dp(12),dp(520)),(int)(height*0.9f));}
-        // Ad lives below separated actions, never inside the document or editor.
-        AdBanner.attach(a,ads,"ready");
     }
     void changeTemplate(JSONObject invoice,boolean reopen){
         chooseTemplate(str(invoice,"template"),id->safe(()->{
@@ -220,7 +217,7 @@ final class NativeApp extends LinearLayout {
     void dataControls(){title("Privacy & data controls","Local records are stored on this device.");btn(body,"Export backup",false,()->a.saveNativeBackup(db().toString()));btn(body,"Delete all local data",true,()->confirm("Permanently delete all data?","Business, customer, product, invoice and signature data will be removed. Exported copies remain.",()->safe(()->{store.commit(empty());a.clearLegacyAndExports();editing=false;draft=null;show("home");})));btn(body,"Privacy Policy",false,()->show("privacy"));}
     void policy(String title,String file){title(title,"BillNexa · Offline information");safe(()->{try(java.io.InputStream in=a.getAssets().open(file)){add(card(body),txt(read(in,200000),15,INK,false));}});}
     void support(){title("Contact Support","PixelFire Studio");btn(body,"Email support",true,()->a.openExternal("mailto:business@pixelfirestudio.in?subject=BillNexa%20Support"));btn(body,"Copy email",false,()->{android.content.ClipboardManager m=(android.content.ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);if(m!=null)m.setPrimaryClip(ClipData.newPlainText("Support","business@pixelfirestudio.in"));a.tell("Email copied");});add(body,txt("business@pixelfirestudio.in\nDo not include sensitive customer records.",14,MUTED,false));}
-    void about(){title("About BillNexa","Version 3.4.1 · Native Android Edition");add(card(body),txt("PixelFire Studio\nOffline billing, stock, reports, quotations and PDF/JPG exports.\nNo account or payment processing. Optional Start.io browsing-screen ads require internet. Tax compliance must be verified independently.",15,INK,false));btn(body,"Privacy Policy",false,()->show("privacy"));btn(body,"Terms of Use",false,()->show("terms"));}
+    void about(){title("About BillNexa","Version 3.5.0 · Native Android Edition");add(card(body),txt("PixelFire Studio\nOffline billing, stock, reports, quotations and PDF/JPG exports.\nNo account or payment processing. Optional Google AdMob browsing-screen ads require internet. Tax compliance must be verified independently.",15,INK,false));btn(body,"Privacy Policy",false,()->show("privacy"));btn(body,"Terms of Use",false,()->show("terms"));}
     void back(){if(editing)navigate("home");else if(!"home".equals(screen))show("home");else a.finish();}
     static final class SignaturePad extends View {
         JSONArray strokes=new JSONArray();JSONArray current;final boolean draw;final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
