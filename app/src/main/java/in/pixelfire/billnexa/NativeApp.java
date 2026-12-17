@@ -258,7 +258,7 @@ final class NativeApp extends LinearLayout {
         gap(form,7);add(form,txt(signup?"Create your free account":"Sign in to BillNexa",21,INK,true));
         add(form,txt(signup?"Verify your email to protect cloud backups.":"Access your saved cloud backups.",13,MUTED,false));
         EditText email=field(form,"Email address",initialEmail,TEXT|android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);emailRef[0]=email;email.setSingleLine(true);
-        EditText password=field(form,"Password (8+ characters)","",TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);password.setSingleLine(true);
+        EditText password=field(form,signup?"Password (8+ characters)":"Password","",TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);password.setSingleLine(true);
         EditText repeat=signup?field(form,"Confirm password","",TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD):null;if(repeat!=null)repeat.setSingleLine(true);
         CheckBox reveal=new CheckBox(a);reveal.setText("Show password");reveal.setOnCheckedChangeListener((v,on)->{
             android.text.method.TransformationMethod method=on?android.text.method.HideReturnsTransformationMethod.getInstance():android.text.method.PasswordTransformationMethod.getInstance();password.setTransformationMethod(method);password.setSelection(password.length());if(repeat!=null){repeat.setTransformationMethod(method);repeat.setSelection(repeat.length());}
@@ -267,7 +267,7 @@ final class NativeApp extends LinearLayout {
         gap(form,8);btn(form,signup?"Create account & verify email":"Secure sign in",true,()->{
             String e=val(email),p=password.getText().toString();
             if(!android.util.Patterns.EMAIL_ADDRESS.matcher(e).matches()){email.setError("Enter a valid email address");return;}
-            if(p.length()<8){password.setError("Use at least 8 characters");return;}
+            if(signup?p.length()<8:p.isEmpty()){password.setError(signup?"Use at least 8 characters":"Enter your password");return;}
             if(repeat!=null&&!p.equals(repeat.getText().toString())){repeat.setError("Passwords do not match");return;}
             dialog.dismiss();authAccountPage();cloud.login(e,p,signup);
         });
@@ -316,19 +316,19 @@ final class NativeApp extends LinearLayout {
         add(c,txt(recovery?"Request a recovery code and enter it with your new password.":"Enter the one-time code sent to this email. Use the newest code.",14,MUTED,false));
         gap(c,8);
         EditText code=field(c,"Verification code (OTP)","",android.text.InputType.TYPE_CLASS_NUMBER);
-        code.setSingleLine(true);code.setHint("00000000");code.setTextSize(24);code.setGravity(Gravity.CENTER);
+        code.setSingleLine(true);code.setHint("Email code");code.setTextSize(24);code.setGravity(Gravity.CENTER);
         code.setLetterSpacing(0.06f);code.setMinHeight(dp(64));code.setTypeface(android.graphics.Typeface.MONOSPACE);
         if(android.os.Build.VERSION.SDK_INT>=26)code.setAutofillHints("emailOTP");
         code.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(8)});
-        code.setContentDescription("Email verification code, enter all eight digits");
-        add(c,txt("Enter all 8 digits, including any digit on the next line in your email.",13,MUTED,false));
+        code.setContentDescription("Email verification code, enter the complete code");
+        add(c,txt("Enter the complete 6–8 digit code from your latest email, including any digits on the next line.",13,MUTED,false));
         btn(c,"Paste verification code",false,()->{
             android.content.ClipboardManager clipboard=(android.content.ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);
             if(clipboard==null||!clipboard.hasPrimaryClip()){a.tell("Copy the code from your email first");return;}
             ClipData clip=clipboard.getPrimaryClip();if(clip==null||clip.getItemCount()==0)return;
             CharSequence text=clip.getItemAt(0).getText();if(text==null){code.setError("Copy only the email code");return;}
             String digits=text.toString().replaceAll("[\\s\\u00A0\\u2007\\u202F\\u200B]+","");
-            if(!digits.matches("[0-9]{8}")){code.setError("Copy all 8 digits only, without other text");return;}
+            if(!CloudAccount.validEmailCode(digits)){code.setError("Copy the complete 6–8 digit code only");return;}
             code.setText(digits);code.setSelection(digits.length());code.setError(null);
         });
         EditText password=recovery?field(c,"New password (8+ characters)","",TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD):null;
@@ -336,7 +336,7 @@ final class NativeApp extends LinearLayout {
         EditText repeat=recovery?field(c,"Confirm new password","",TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD):null;
         if(repeat!=null)repeat.setSingleLine(true);
         TextView submit=button(recovery?"Reset password":"Verify & continue",true,()->{
-            if(!val(code).matches("[0-9]{8}")){code.setError("Enter all 8 digits of the newest code");return;}
+            if(!CloudAccount.validEmailCode(val(code))){code.setError("Enter the complete 6–8 digit code from your newest email");return;}
             if(recovery){
                 String p=password.getText().toString();
                 if(p.length()<8){password.setError("At least 8 characters");return;}
@@ -446,6 +446,7 @@ final class NativeApp extends LinearLayout {
         }
         gap(content,10);
         btn(content,"Restore / refresh membership",false,()->{if(!cloud.signedIn()){d.dismiss();openPremiumAuth(reason);}else cloud.paypalCheckout("",true);});
+        btn(content,"Payment help",false,()->{d.dismiss();navigate("support");});
         btn(content,"Manage or cancel subscription",false,()->a.openExternal("https://www.paypal.com/myaccount/autopay/"));
         btn(content,"Check PayPal connection",false,()->{if(!cloud.signedIn()){d.dismiss();openPremiumAuth(reason);}else cloud.checkPayPalSetup();});
         pair(content,"Terms",()->{d.dismiss();navigate("terms");},"Privacy",()->{d.dismiss();navigate("privacy");});
