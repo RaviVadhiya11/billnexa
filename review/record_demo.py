@@ -73,15 +73,6 @@ def main():
     snap("01-home")
     results={}
     try:
-        with record("01-dashboard-account"):
-            pause(3)
-            tap("Login or sign up")
-            pause(3);snap("02-login")
-            tap("Create account");pause(3);snap("03-signup")
-            back();pause(2)
-        results["account_ui"]="recorded (no credentials entered)"
-    except Exception as e: results["account_ui"]=str(e);traceback.print_exc();start()
-    try:
         with record("02-create-bill"):
             start();tap("No thanks",required=False);tap("+ Create invoice")
             fill("Shop / Business name *","Demo Retail Store")
@@ -89,18 +80,14 @@ def main():
             tap("Add custom item",scroll=True)
             fill("Description *","Office Notebook")
             fill("Rate ","125",exact=False,scroll=True)
-            tap("Save");pause(1)
-            tap("Save & preview",scroll=True)
+            if not tap("SAVE",exact=False,required=False):
+                shell("input","tap",849,1779);pause(1.2)
+            snap("04-item-saved");pause(1)
+            tap("Save & preview",exact=False,scroll=True)
             pause(3);snap("04-bill-ready")
-            tap("Actual PDF preview",scroll=True);pause(3);snap("05-pdf-preview")
+            tap("Actual PDF preview",exact=False,scroll=True);pause(3);snap("05-pdf-preview")
         results["bill"]="saved and actual PDF preview opened"
     except Exception as e:results["bill"]=str(e);traceback.print_exc();snap("bill-error")
-    try:
-        with record("03-premium-plans"):
-            start();tap("Premium,",exact=False);pause(4);snap("06-premium")
-            swipe("down",small=True);pause(3);snap("07-pricing")
-        results["premium"]="plans UI recorded (no purchase attempted)"
-    except Exception as e:results["premium"]=str(e);traceback.print_exc();snap("premium-error")
     (OUT/"results.json").write_text(json.dumps(results,indent=2))
     print(json.dumps(results,indent=2))
 if __name__=="__main__":main()
