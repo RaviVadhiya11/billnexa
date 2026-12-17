@@ -1,22 +1,25 @@
 const env=(k:string)=>Deno.env.get(k)||"";
 const base="https://api-m.paypal.com";
 const reply=(v:unknown,status=200)=>Response.json(v,{status,headers:{"Cache-Control":"no-store"}});
+// Only fixed diagnostic codes and HTTP statuses are logged or returned. Never log tokens, IDs or provider payloads.
+class CheckoutError extends Error {constructor(public code:string, public providerHttp?:number){super(code);}}
+const fail=(code:string,http?:number):never=>{throw new CheckoutError(code,http);};
 async function ppToken(){
  const id=env("PAYPAL_CLIENT_ID"),secret=env("PAYPAL_CLIENT_SECRET");
  if(!id||!secret)throw Error("configuration_pending");
  const r=await fetch(base+"/v1/oauth2/token",{method:"POST",headers:{Authorization:"Basic "+btoa(id+":"+secret),"Content-Type":"application/x-www-form-urlencoded"},body:"grant_type=client_credentials",signal:AbortSignal.timeout(15000)});
- if(!r.ok)throw Error("paypal_auth_failed");
+ if(!r.ok)fail("paypal_auth_failed",r.status);
  const j=await r.json();if(typeof j.access_token!=="string")throw Error("paypal_auth_failed");return j.access_token as string;
 }
 async function pp(token:string,path:string,method="GET",body?:unknown,requestId?:string){
  const r=await fetch(base+path,{method,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",...(requestId?{"PayPal-Request-Id":requestId}:{})},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
- if(!r.ok)throw Error("paypal_request_failed");return await r.json();
+ if(!r.ok){const stage=method==="POST"?"paypal_create_failed":path.includes("/transactions?")?"paypal_transactions_failed":"paypal_subscription_lookup_failed";fail(stage,r.status);}return await r.json();
 }
 async function db(path:string,method="GET",body?:unknown,prefer="return=representation"){
  const key=env("SUPABASE_SERVICE_ROLE_KEY");
  if(!key)throw Error("configuration_pending");
  const r=await fetch(env("SUPABASE_URL")+"/rest/v1/"+path,{method,headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json",Prefer:prefer},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
- if(!r.ok)throw Error("storage_unavailable");const raw=await r.text();return raw?JSON.parse(raw):null;
+ if(!r.ok)fail(path.startsWith("rpc/")?"membership_reconciliation_failed":"storage_unavailable",r.status);const raw=await r.text();return raw?JSON.parse(raw):null;
 }
 const planId=(plan:string)=>env(plan==="yearly"?"PAYPAL_YEARLY_PLAN_ID":"PAYPAL_MONTHLY_PLAN_ID");
 const price=(plan:string)=>plan==="yearly"?14.99:1.99;
@@ -37,7 +40,10 @@ async function reconcile(row:any,token:string){
  const checked=new Date().toISOString();
  const sid=row.provider_id;if(!/^I-[A-Z0-9]+$/.test(sid||""))return {active:false,status:"PENDING"};
  const sub=await pp(token,"/v1/billing/subscriptions/"+sid);
- if(sub.id!==sid||sub.custom_id!==row.request_id||sub.plan_id!==planId(row.plan)||sub.plan_overridden===true||Number(sub.quantity||1)!==1)throw Error("subscription_mismatch");
+ if(sub.id!==sid)fail("subscription_id_mismatch");
+ if(sub.custom_id!==row.request_id)fail("subscription_billing_reference_mismatch");
+ if(sub.plan_id!==planId(row.plan))fail("subscription_plan_mismatch");
+ if(sub.plan_overridden===true||Number(sub.quantity||1)!==1)fail("subscription_terms_mismatch");
  let paidUntil:number|null=null;
  if(["ACTIVE","CANCELLED","EXPIRED","SUSPENDED"].includes(sub.status)){
   const months=row.plan==="yearly"?12:1,now=Date.now(),start=Math.max(Date.parse(row.created_at)-86400000,now-(months===12?367:34)*86400000);
@@ -71,7 +77,8 @@ Deno.serve(async(req)=>{
   let row=(await db(rows+"?user_id=eq."+eq(user)+"&select=*"))[0];
   if(action==="refresh"){
    if(!row?.provider_id)return reply({active:false,message:"No PayPal subscription recorded"});
-   return reply(await reconcile(row,await ppToken()));
+   const {approval_url:_,...info}=await reconcile(row,await ppToken());
+   return reply({...info,message:info.active?"Payment verified. Refreshing membership.":info.status==="APPROVAL_PENDING"?"Your "+row.plan+" PayPal agreement is awaiting approval. No paid membership is verified.":"No verified active payment yet."});
   }
   if(action!=="start"||!["monthly","yearly"].includes(body.plan))return reply({error:"invalid_request"},400);
   if(env("PAYPAL_CHECKOUT_ENABLED")!=="true")return reply({message:"PayPal checkout is not enabled yet. No payment was started."});
@@ -81,9 +88,11 @@ Deno.serve(async(req)=>{
   const token=await ppToken();
   if(row?.provider_id){
    const info=await reconcile(row,token);
-   if(info.approval_url&&row.plan===body.plan)return reply({approval_url:info.approval_url,message:"Continue existing checkout"});
-   // A previously created agreement must never be silently replaced.
-   return reply({message:info.active?"Your existing subscription is active.":"An existing PayPal agreement needs review before a new purchase.",...info});
+   if(info.approval_url&&row.plan===body.plan)return reply({approval_url:info.approval_url,message:"Continue existing "+row.plan+" checkout. Review the selected plan in PayPal before approving."});
+   // Never send an approval URL for a different plan, or silently replace a previous agreement.
+   const {approval_url:_,...safeInfo}=info;
+   if(info.status==="APPROVAL_PENDING")return reply({...safeInfo,message:row.plan===body.plan?"Your existing "+row.plan+" agreement is awaiting approval; its checkout link is unavailable. Contact support.":"Your previous "+row.plan+" checkout is still awaiting approval. Select the same plan to resume it, or contact support to resolve it before changing plans."});
+   return reply({...safeInfo,message:info.active?"Your existing subscription is active.":"An existing PayPal agreement needs review before a new purchase."});
   }
   if(!row){
    await db(rows+"?on_conflict=user_id","POST",{user_id:user,plan:body.plan},"resolution=ignore-duplicates,return=minimal");
@@ -98,5 +107,12 @@ Deno.serve(async(req)=>{
   const saved=(await db(rows+"?user_id=eq."+eq(user)+"&select=*"))[0];
   if(saved?.provider_id!==sub.id)throw Error("binding_failed");
   const url=approveLink(sub);return reply({approval_url:url,message:url?"Continue to PayPal":"Refresh membership or contact support"});
- }catch(_){return reply({message:"Unable to complete PayPal request. No new payment should be attempted until status is checked."},503);}
+ }catch(e){
+   const known=new Set(["configuration_pending","paypal_auth_failed","paypal_create_failed","paypal_transactions_failed","paypal_subscription_lookup_failed","subscription_id_mismatch","subscription_billing_reference_mismatch","subscription_plan_mismatch","subscription_terms_mismatch","membership_reconciliation_failed","storage_unavailable","transaction_list_unavailable","transaction_pagination_review","invalid_provider_id","binding_failed"]);
+   const candidate=e instanceof Error?e.message:"";const code=known.has(candidate)?candidate:"unexpected_checkout_error";const http=e instanceof CheckoutError?e.providerHttp:undefined;
+   console.warn("BillNexa checkout diagnostic",JSON.stringify({code,provider_http:http??null}));
+   const message=code==="paypal_subscription_lookup_failed"?"Unable to retrieve your previous PayPal agreement. Do not start another subscription until support verifies the existing agreement.":code.startsWith("subscription_")?"The existing PayPal agreement does not match the saved billing details. Support must verify it before another checkout.":code==="membership_reconciliation_failed"?"PayPal agreement was retrieved, but membership status could not be saved. Do not repeat payment.":"Unable to complete the PayPal request. No new payment should be attempted until status is checked.";
+   // Handled, unsuccessful checkout response is intentionally 200 for older app clients: no approval URL, no active entitlement.
+   return reply({active:false,message,diagnostic:code+(http===undefined?"":" (HTTP "+http+")")});
+ }
 });
