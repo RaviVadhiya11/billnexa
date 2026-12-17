@@ -1,0 +1,43 @@
+name: BillNexa review demo (isolated record)
+on:
+  push:
+    branches: [billnexa-review-video]
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 19
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: BillNexa-signed-distribution-APK
+          run-id: 49992164763
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: signed-apk
+      - name: Android emulator permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Record signed APK with test data
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: python3 review/record_demo.py
+      - name: Store genuine recordings and test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: BillNexa-review-demo-recordings
+          path: review-output/
+          if-no-files-found: warn
+          retention-days: 14
