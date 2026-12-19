@@ -36,8 +36,8 @@ final class BillCompletionAds {
         lastLoad=now;loading=true;
         try{
             final StartAppAd next=new StartAppAd(activity);cached=next;
-            // Automatic supports display and video creatives. Alternate with an explicit video request.
-            final StartAppAd.AdMode mode=(dailyCount()%2==0)?StartAppAd.AdMode.AUTOMATIC:StartAppAd.AdMode.VIDEO;
+            // Automatic can return display or video; avoid restricting every other load to video inventory.
+            final StartAppAd.AdMode mode=StartAppAd.AdMode.AUTOMATIC;
             next.loadAd(mode,new AdEventListener(){
                 @Override public void onReceiveAd(Ad ad){activity.runOnUiThread(()->{if(cached!=next||closed)return;loading=false;ready=available();log("Completion interstitial loaded");});}
                 @Override public void onFailedToReceiveAd(Ad ad){activity.runOnUiThread(()->{if(cached!=next||closed)return;loading=false;ready=false;log("Completion interstitial unavailable");});}

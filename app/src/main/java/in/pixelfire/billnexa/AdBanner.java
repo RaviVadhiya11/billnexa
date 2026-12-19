@@ -12,19 +12,49 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.startapp.sdk.ads.banner.Banner;
 import com.startapp.sdk.ads.banner.BannerListener;
+import com.startapp.sdk.ads.banner.BannerRequest;
+import com.startapp.sdk.ads.banner.BannerFormat;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.net.ConnectivityManager;
+import android.net.NetworkInfo;
 import com.startapp.sdk.adsbase.StartAppSDK;
 
 /** One banner on an eligible browsing screen; billing data is never passed to the ad SDK. */
 final class AdBanner {
     private static final String ID = "211789405";
-    private static boolean initialized;
+    private static boolean initialized,initializing;
+    private static long nextInitAttempt;
+    private static int initGeneration;
+    private static final Handler MAIN=new Handler(Looper.getMainLooper());
     private static boolean accountBlocked=true;
-    private static final java.util.WeakHashMap<LinearLayout,Banner> activeSlots=new java.util.WeakHashMap<>();
-    static void accountAdGate(boolean blocked){accountBlocked=blocked;if(blocked){for(java.util.Map.Entry<LinearLayout,Banner> e:new java.util.ArrayList<>(activeSlots.entrySet())){try{e.getValue().hideBanner();e.getKey().setVisibility(View.GONE);}catch(RuntimeException ignored){}}activeSlots.clear();}}
-    private static boolean attempted;
+    private static final java.util.WeakHashMap<LinearLayout,View> activeSlots=new java.util.WeakHashMap<>();
+    static void accountAdGate(boolean blocked){
+        accountBlocked=blocked;
+        if(blocked)hideAll();
+    }
+    private static void hideAll(){
+        for(LinearLayout slot:new java.util.ArrayList<>(activeSlots.keySet())){
+            if(slot==null)continue;
+            try{discardCreative(slot);slot.setVisibility(View.GONE);}catch(RuntimeException ignored){}
+        }
+        activeSlots.clear();
+    }
+    private static void discardCreative(LinearLayout slot){
+        View previous=activeSlots.get(slot);
+        if(previous instanceof Banner){try{((Banner)previous).hideBanner();}catch(RuntimeException ignored){}}
+        if(previous!=null&&previous.getParent()==slot)slot.removeView(previous);
+        if(activeSlots.containsKey(slot))activeSlots.put(slot,null);
+    }
     private static java.lang.ref.WeakReference<AlertDialog> currentChoice=new java.lang.ref.WeakReference<>(null);
     private static String lastStatus="Not requested in this session";
-    static String status(Context c) { if(accountBlocked)return "Ads paused · account status";return allowed(c)?(BuildConfig.DEBUG?"Test mode · ":"Live mode · ")+lastStatus:prefs(c).contains("allowed")?"Privacy choice: advertising declined":"Privacy choice pending"; }
+    static String status(Context c) {
+        if(accountBlocked)return "Ads paused · Premium or membership check";
+        if(!prefs(c).contains("allowed"))return "Privacy choice pending";
+        if(!prefs(c).getBoolean("allowed",false))return "Advertising declined";
+        return (BuildConfig.DEBUG?"Test ads · ":"Live ads · ")+lastStatus;
+    }
     private static void status(String value){lastStatus=value;android.util.Log.d("BillNexaAds",value);}
     static boolean eligible(String screen){return java.util.Arrays.asList("home","invoices","customers","products","productstudio","inventory","reports","quotes","ledger","templates","ready").contains(screen);}
     private static final String POLICY = "https://www.start.io/policy/privacy-policy/";
@@ -35,6 +65,7 @@ final class AdBanner {
     private static void set(Activity a, boolean allow) {
         if(!allow)status("Disabled by preference");else status("Waiting for a banner request");
         prefs(a).edit().putBoolean("allowed",allow).putLong("choice_time",System.currentTimeMillis()).apply();
+        if(!allow)hideAll();
         if (initialized && !allow) {
             try { StartAppSDK.setUserConsent(a,"pas",System.currentTimeMillis(),false); }
             catch (RuntimeException | LinkageError ignored) {}
@@ -42,20 +73,47 @@ final class AdBanner {
     }
     private static int dp(Context c,int n) { return Math.round(c.getResources().getDisplayMetrics().density*n); }
     static boolean init(Activity a) {
-        if (!allowed(a)) return false;
-        if (initialized) return true;
-        if (attempted) return false;
-        attempted=true;
+        if(!allowed(a))return false;
+        if(initialized)return true;
+        if(initializing||SystemClock.elapsedRealtime()<nextInitAttempt)return false;
+        initializing=true;
+        final int generation=++initGeneration;
+        Context ctx=a.getApplicationContext();
         try {
             StartAppSDK.setTestAdsEnabled(BuildConfig.DEBUG);
-            StartAppSDK.init(a,ID);
-            StartAppSDK.setUserConsent(a,"pas",prefs(a).getLong("choice_time",System.currentTimeMillis()),false);
-            initialized=true;
-        } catch (RuntimeException | LinkageError e) {
+            // Do not request a banner/interstitial until the SDK's ready callback.
+            status("Initializing Start.io");
+            StartAppSDK.initParams(ctx,ID)
+                .setReturnAdsEnabled(false)
+                .setCallback(()->MAIN.post(()->{
+                    if(generation!=initGeneration)return;
+                    try{
+                        // Always request non-personalized advertising, even when ads are allowed.
+                        StartAppSDK.setUserConsent(ctx,"pas",prefs(ctx).getLong("choice_time",System.currentTimeMillis()),false);
+                        initialized=true;status("SDK ready");
+                    }catch(RuntimeException|LinkageError e){
+                        nextInitAttempt=SystemClock.elapsedRealtime()+60000L;
+                        status("SDK consent setup unavailable");
+                    }finally{initializing=false;}
+                })).init();
+            MAIN.postDelayed(()->{
+                if(initializing&&initGeneration==generation&&!initialized){
+                    initializing=false;initGeneration++;nextInitAttempt=SystemClock.elapsedRealtime()+30000L;
+                    status("SDK readiness timed out · will retry");
+                }
+            },40000L);
+        } catch(RuntimeException|LinkageError e){
+            initializing=false;nextInitAttempt=SystemClock.elapsedRealtime()+60000L;
             status("SDK initialization unavailable");
-            android.util.Log.w("BillNexaAds","Ad initialization unavailable",e);
         }
         return initialized;
+    }
+    private static boolean online(Context c){
+        try{
+            ConnectivityManager cm=(ConnectivityManager)c.getSystemService(Context.CONNECTIVITY_SERVICE);
+            NetworkInfo ni=cm==null?null:cm.getActiveNetworkInfo();
+            return ni!=null&&ni.isConnected();
+        }catch(RuntimeException e){return true;}
     }
     private static void policy(Activity a) {
         try { a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(POLICY))); }
@@ -95,35 +153,79 @@ final class AdBanner {
         card.addView(row,new LinearLayout.LayoutParams(-1,-2));
         parent.addView(card,new LinearLayout.LayoutParams(-1,-2));
     }
-    static void attach(Activity a,LinearLayout parent,String screen) {attach(a,parent,screen,0);}
-    private static void attach(Activity a,LinearLayout parent,String screen,int retry) {
-        if(!eligible(screen))return;
-        final String tag="billnexa-ad-slot";
-        if(parent.findViewWithTag(tag)!=null)return;
-        if (!allowed(a)) return;
-        parent.post(()->{
-            if (!parent.isAttachedToWindow() || !parent.isShown() || a.isFinishing() || !allowed(a) || parent.findViewWithTag(tag)!=null) return;
-            if(parent.getWidth()-parent.getPaddingLeft()-parent.getPaddingRight()<dp(a,320)){status("Screen too narrow for standard banner");return;}
-            if(!init(a))return;
-            status("Requesting banner");
-            try {
-                LinearLayout slot=new LinearLayout(a);slot.setTag(tag);slot.setOrientation(LinearLayout.VERTICAL);slot.setGravity(Gravity.CENTER_HORIZONTAL);
-                slot.setPadding(0,dp(a,8),0,dp(a,10));slot.setBackgroundColor(0xfff7f9fc);
-                TextView label=new TextView(a);label.setText(BuildConfig.DEBUG?"Advertisement · Test":"Advertisement");label.setTextColor(0xff53627a);label.setTextSize(11);label.setGravity(Gravity.CENTER);label.setPadding(0,0,0,dp(a,6));label.setVisibility(View.GONE);
-                slot.addView(label,new LinearLayout.LayoutParams(-1,-2));
-                Banner banner=new Banner(a,new BannerListener(){
-                    @Override public void onReceiveAd(View v){parent.post(()->{if(slot.isAttachedToWindow()&&allowed(a)){slot.setVisibility(View.VISIBLE);label.setVisibility(View.VISIBLE);status("Banner received");}});}
-                    @Override public void onFailedToReceiveAd(View v){parent.post(()->{if(slot.isAttachedToWindow()){slot.setVisibility(View.GONE);status("No banner returned (network or inventory)");if(retry<1)parent.postDelayed(()->{if(parent.isAttachedToWindow()&&parent.getWindowVisibility()==View.VISIBLE&&parent.isShown()&&allowed(a)&&!a.isFinishing()&&slot.getVisibility()==View.GONE){parent.removeView(slot);attach(a,parent,screen,retry+1);}},60000);}});}
-                    @Override public void onImpression(View v){if(slot.isAttachedToWindow())status("Banner impression reported");}
-                    @Override public void onClick(View v){}
-                });
-                LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.gravity=Gravity.CENTER_HORIZONTAL;
-                slot.addView(banner,bp);parent.addView(slot,new LinearLayout.LayoutParams(-1,-2));activeSlots.put(slot,banner);
-                slot.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
-                    public void onViewAttachedToWindow(View v){}
-                    public void onViewDetachedFromWindow(View v){activeSlots.remove(slot);try{banner.hideBanner();}catch(RuntimeException ignored){}}
-                });
-            } catch(RuntimeException | LinkageError e){status("Banner unavailable");android.util.Log.w("BillNexaAds","Banner unavailable",e);}
+    static void attach(Activity a,LinearLayout parent,String screen){
+        if(!eligible(screen)||!allowed(a)||parent.findViewWithTag("billnexa-ad-slot")!=null)return;
+        LinearLayout slot=new LinearLayout(a);slot.setTag("billnexa-ad-slot");slot.setOrientation(LinearLayout.VERTICAL);
+        slot.setGravity(Gravity.CENTER_HORIZONTAL);slot.setPadding(0,dp(a,6),0,dp(a,6));
+        slot.setBackgroundColor(0xfff7f9fc);slot.setVisibility(View.GONE);
+        TextView label=new TextView(a);label.setText(BuildConfig.DEBUG?"Advertisement · Test":"Advertisement");
+        label.setTextColor(0xff53627a);label.setTextSize(11);label.setGravity(Gravity.CENTER);
+        slot.addView(label,new LinearLayout.LayoutParams(-1,-2));
+        activeSlots.put(slot,null);
+        slot.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+            public void onViewAttachedToWindow(View v){}
+            public void onViewDetachedFromWindow(View v){activeSlots.remove(slot);}
         });
+        parent.addView(slot,new LinearLayout.LayoutParams(-1,-2));
+        parent.post(()->load(a,parent,slot,0,0));
+    }
+    private static boolean current(Activity a,LinearLayout parent,LinearLayout slot){
+        return !a.isFinishing()&&!a.isDestroyed()&&allowed(a)&&activeSlots.containsKey(slot)
+            &&slot.getParent()==parent&&parent.isAttachedToWindow()&&parent.isShown();
+    }
+    private static void retry(Activity a,LinearLayout parent,LinearLayout slot,int attempt){
+        if(attempt>=2)return;
+        parent.postDelayed(()->{
+            if(current(a,parent,slot)&&slot.getVisibility()!=View.VISIBLE)load(a,parent,slot,attempt+1,0);
+        },attempt==0?60000L:120000L);
+    }
+    private static String errorStatus(String error){
+        String e=error==null?"":error.toLowerCase(java.util.Locale.US);
+        if(e.contains("no fill")||e.contains("no ad")||e.contains("no inventory"))return "No ad available from Start.io";
+        if(e.contains("network")||e.contains("connect")||e.contains("timeout"))return "Ad network unavailable";
+        if(e.contains("size")||e.contains("width"))return "Banner size unavailable";
+        if(e.contains("initializ"))return "Ad SDK not ready";
+        return "Start.io could not return a banner";
+    }
+    private static void load(Activity a,LinearLayout parent,LinearLayout slot,int attempt,int wait){
+        if(!current(a,parent,slot))return;
+        int width=parent.getWidth()-parent.getPaddingLeft()-parent.getPaddingRight();
+        if(width<=0&&wait<30){parent.postDelayed(()->load(a,parent,slot,attempt,wait+1),250L);return;}
+        if(width<dp(a,320)){status("Screen too narrow for 320 dp banner");return;}
+        if(!online(a)){status("Offline · waiting for internet");retry(a,parent,slot,attempt);return;}
+        if(!init(a)){
+            if(wait<30){parent.postDelayed(()->load(a,parent,slot,attempt,wait+1),1000L);return;}
+            status("Ad SDK not ready · will retry");retry(a,parent,slot,attempt);return;
+        }
+        status("Requesting banner");
+        try{
+            // Use the SDK's load-then-create API; the hidden slot never hides a genuinely loaded ad.
+            new BannerRequest(a.getApplicationContext()).setAdFormat(BannerFormat.BANNER).load((creator,error)->parent.post(()->{
+                if(!current(a,parent,slot))return;
+                if(creator==null){
+                    status(errorStatus(error));slot.setVisibility(View.GONE);retry(a,parent,slot,attempt);return;
+                }
+                try{
+                    View ad=creator.create(a,new BannerListener(){
+                        @Override public void onReceiveAd(View v){if(current(a,parent,slot))status("Banner received");}
+                        @Override public void onFailedToReceiveAd(View v){parent.post(()->{
+                            if(current(a,parent,slot)&&activeSlots.get(slot)==v){
+                                discardCreative(slot);slot.setVisibility(View.GONE);status("Banner display unavailable");retry(a,parent,slot,attempt);
+                            }
+                        });}
+                        @Override public void onImpression(View v){if(current(a,parent,slot))status("Banner impression reported");}
+                        @Override public void onClick(View v){}
+                    });
+                    if(ad==null){status("Banner view unavailable");retry(a,parent,slot,attempt);return;}
+                    if(!current(a,parent,slot))return;
+                    discardCreative(slot);activeSlots.put(slot,ad);
+                    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);
+                    lp.gravity=Gravity.CENTER_HORIZONTAL;slot.addView(ad,lp);slot.setVisibility(View.VISIBLE);
+                    status("Banner loaded");
+                }catch(RuntimeException|LinkageError e){
+                    discardCreative(slot);slot.setVisibility(View.GONE);status("Banner rendering unavailable");retry(a,parent,slot,attempt);
+                }
+            }));
+        }catch(RuntimeException|LinkageError e){status("Banner request unavailable");retry(a,parent,slot,attempt);}
     }
 }
