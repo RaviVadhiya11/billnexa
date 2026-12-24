@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
         else migrate();
     }
     private void launch(){
-        migrationFinished=true;stopMigration();root.removeAllViews();app=new NativeApp(this,store);root.addView(app,new FrameLayout.LayoutParams(-1,-1));app.show("home");root.requestApplyInsets();
+        migrationFinished=true;stopMigration();root.removeAllViews();app=new NativeApp(this,store);root.addView(app,new FrameLayout.LayoutParams(-1,-1));app.show("home");app.startConnections();root.requestApplyInsets();
     }
     private void stopMigration(){if(migration!=null){root.removeView(migration);migration.stopLoading();migration.destroy();migration=null;}}
     private void recovery(String message){
@@ -71,7 +71,7 @@ public class MainActivity extends Activity {
         migration.evaluateJavascript("localStorage.getItem('billnexa-v1').slice("+offset+","+end+")",value->{if(migrationFinished)return;try{Object parsed=new JSONTokener(value).nextValue();if(!(parsed instanceof String)||((String)parsed).length()!=end-offset)throw new IOException("Incomplete migration");out.append((String)parsed);readChunk(end,length,out);}catch(Exception e){recovery("Previous data could not be read. Retry or restore a JSON backup.");}});
     }
     void tell(String msg){Toast.makeText(this,msg,Toast.LENGTH_SHORT).show();}
-    void openExternal(String url){try{Intent i=new Intent(url.startsWith("mailto:")?Intent.ACTION_SENDTO:Intent.ACTION_VIEW,Uri.parse(url));if(!url.startsWith("mailto:"))i.addCategory(Intent.CATEGORY_BROWSABLE);startActivity(i);}catch(Exception e){tell("No compatible app available");}}
+    boolean openExternal(String url){try{Intent i=new Intent(url.startsWith("mailto:")?Intent.ACTION_SENDTO:Intent.ACTION_VIEW,Uri.parse(url));if(!url.startsWith("mailto:"))i.addCategory(Intent.CATEGORY_BROWSABLE);startActivity(i);return true;}catch(Exception e){tell("No compatible app available");return false;}}
     void shareSummary(String value){Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,value);startActivity(Intent.createChooser(i,"Share bill summary"));}
     void clearLegacyAndExports(){WebStorage.getInstance().deleteAllData();pdfWorker.execute(()->{File dir=new File(getCacheDir(),"invoice-share");File[] folders=dir.listFiles();if(folders!=null)for(File f:folders){File[] children=f.listFiles();if(children!=null)for(File child:children)child.delete();f.delete();}dir.delete();});}
     void chooseLogo(LogoResult callback){logoResult=callback;Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/jpeg","image/png","image/webp"});try{startActivityForResult(i,PICK_LOGO);}catch(Exception e){logoResult=null;tell("Image picker unavailable");}}
@@ -178,6 +178,7 @@ public class MainActivity extends Activity {
         }catch(Exception|OutOfMemoryError e){runOnUiThread(()->tell("Could not generate HD JPG"));}});
     }
     private void printPdf(JSONObject data,int pages){
+        if(app==null)return;
         PrintManager pm=(PrintManager)getSystemService(PRINT_SERVICE);
         if(pm==null){tell("Print service unavailable");return;}
         try{pm.print(data.optString("number","Invoice"),new PrintDocumentAdapter(){
@@ -198,6 +199,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putString("pendingPdf",pendingPdf);state.putString("pendingBackupPath",pendingBackupPath);}
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);Uri uri=result==RESULT_OK&&data!=null?data.getData():null;
+        if(request==DriveBackup.REQUEST){if(app!=null)app.drive.activityResult(result,data);return;}
         if(request==SAVE_PDF||request==SAVE_BACKUP){boolean backup=request==SAVE_BACKUP;String path=backup?pendingBackupPath:pendingPdf;if(backup)pendingBackupPath=null;else pendingPdf=null;if(path==null)return;if(uri==null){if(backup)new File(path).delete();return;}pdfWorker.execute(()->{try(InputStream in=new FileInputStream(path);OutputStream out=getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException("Cannot open destination");byte[] b=new byte[16384];int n;while((n=in.read(b))!=-1)out.write(b,0,n);runOnUiThread(()->tell(backup?"Backup saved":path.endsWith(".jpg")?"Invoice JPG saved":"Invoice PDF saved"));}catch(Exception e){runOnUiThread(()->tell("File save failed"));}finally{if(backup)new File(path).delete();}});return;}
         if(request==PICK_BACKUP&&uri!=null){pdfWorker.execute(()->{try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("Cannot read backup");String raw=NativeStore.read(in,40_000_000);runOnUiThread(()->{if(app!=null)app.restore(raw);else{try{JSONObject x=new JSONObject(raw);NativeStore.validate(x);new AlertDialog.Builder(this).setTitle("Restore backup?").setMessage("Replace local records with selected backup?").setNegativeButton("Cancel",null).setPositiveButton("Restore",(d,w)->{try{store.commit(x);launch();}catch(Exception e){tell("Restore failed");}}).show();}catch(Exception e){tell("Invalid backup");}}});}catch(Exception e){runOnUiThread(()->tell("Cannot read backup"));}});return;}
         if(request==PICK_SIGNATURE){
@@ -214,6 +216,6 @@ public class MainActivity extends Activity {
     }
     @Override public void onBackPressed(){if(app!=null)app.back();else super.onBackPressed();}
     @Override protected void onPause(){AdBanner.pause(this);super.onPause();}
-    @Override protected void onResume(){super.onResume();AdBanner.resume(this);}
-    @Override protected void onDestroy(){AdBanner.destroy(this);migrationFinished=true;stopMigration();pdfWorker.shutdown();super.onDestroy();}
+    @Override protected void onResume(){super.onResume();AdBanner.resume(this);if(app!=null)app.resumeConnections();}
+    @Override protected void onDestroy(){AdBanner.destroy(this);migrationFinished=true;stopMigration();if(app!=null)app.closeCloud();pdfWorker.shutdown();super.onDestroy();}
 }

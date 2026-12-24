@@ -1,4 +1,4 @@
-# Google Play submission checklist — BillNexa v3.5.0
+# Google Play submission checklist — BillNexa v3.4.1
 
 ## Suggested listing
 Name: BillNexa: GST Invoice Maker
@@ -11,9 +11,9 @@ Full description:
 BillNexa is an offline billing and invoice studio for shops, small businesses and freelancers. Create GST and non-GST invoices, maintain product and customer records, enter HSN/SAC, discounts and tax rates, and record paid or outstanding balances. Export premium saffron invoices as print-ready PDF or high-resolution JPG, share files through Android and keep local JSON backups. No sign-in required. Tax calculations are based on user-entered values and are not a guarantee of compliance.
 
 ## App content draft (verify against the signed final bundle)
-- Ads: Yes, optional Google AdMob banner and native ads on eligible browsing screens.
+- Ads: Yes, optional Start.io banners on eligible browsing screens.
 - App access: all functionality is available without sign-in.
-- Data safety: billing records remain on-device; optional Google Mobile Ads and UMP SDKs may collect/share device identifiers, IP-derived location, app/device information, diagnostics and advertising interactions. Review the final merged manifest, current SDK disclosures and actual behavior before submitting store declarations. User-initiated exports/shares use chosen apps.
+- Data safety: billing records remain on-device; optional Start.io SDK may collect/share device identifiers, IP-derived location, app/device information, diagnostics and advertising interactions. Review the final merged manifest, current SDK disclosures and actual behavior before submitting store declarations. User-initiated exports/shares use chosen apps.
 - Privacy policy: publish docs/privacy.html as a publicly accessible web page, verify URL and contact. Terms of Use and Help & Support are available in the app and in docs/terms.html and docs/support.html.
 - Account deletion: no accounts are created; local deletion is available under More → Privacy & data controls.
 - Financial features: declare applicable features accurately; this app records invoice/payment amounts but does not process payments, provide loans or hold funds.

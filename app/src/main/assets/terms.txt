@@ -14,7 +14,7 @@ You are responsible for checking prices, quantities, discounts, GST rates, GSTIN
 
 Your business data
 
-You retain ownership of your business records. You are responsible for having a lawful basis to store and share customer information, protecting your device, checking recipient details and maintaining secure backups. Deleting app data or uninstalling the app may permanently remove local records.
+You retain ownership of your business records. You are responsible for having a lawful basis to store and share customer information, protecting your device, checking recipient details and maintaining secure backups. Deleting app data or uninstalling the app may permanently remove local records. Optional Supabase and Google Drive backup are not real-time collaboration. Check successful upload and keep independent copies. Account deletion removes cloud account backups; local and Drive exports require separate deletion.
 
 Inventory and reports
 
@@ -26,7 +26,7 @@ PDF, JPG, backup, printing and sharing depend on device capabilities and the And
 
 Availability and updates
 
-Features may change to improve stability, security or compatibility. No uninterrupted or error-free operation is guaranteed. All included features are free and unlimited, with no subscriptions, payment gates, in-app purchases or required ad viewing. Optional Google AdMob browsing-screen advertising requires internet access and is governed by the advertising provider’s terms and privacy policy. Do not click ads artificially or manipulate advertising traffic.
+Features may change to improve stability, security or compatibility. No uninterrupted or error-free operation is guaranteed. All BillNexa features are free and unlimited, including templates, printing, Google Drive and cloud backups (subject to provider authentication and technical limits). There are no subscription plans, payment gates, in-app purchases or mandatory ad views. Optional AdMob advertising requires internet and is governed by Google's advertising terms and privacy policy. Do not click ads artificially or manipulate advertising traffic.
 
 Responsibility and rights
 
