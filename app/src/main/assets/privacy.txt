@@ -2,11 +2,11 @@ BillNexa · PixelFire Studio
 
 Privacy Policy
 
-Updated 24 December 2026 · Version 4.0.24
+Updated 24 December 2026 · Version 4.0.25
 
 Developer and scope
 
-BillNexa is an offline invoice and billing application developed by Ravi Vadhiya (PixelFire Studio). This policy describes the Android app, version 4.0.24. All features are free without subscriptions or payments.
+BillNexa is an offline invoice and billing application developed by Ravi Vadhiya (PixelFire Studio). This policy describes the Android app, version 4.0.25. All features are free without subscriptions or payments.
 
 Information stored on your device
 
@@ -14,7 +14,7 @@ You may enter business and customer names, addresses, contact details, GSTIN, pr
 
 Advertising and choices
 
-BillNexa includes Google Mobile Ads (AdMob) and User Messaging Platform (UMP). Ads are optional and off until the user chooses to enable them; previous Start.io opt-in is not transferred. Google may process device and advertising identifiers, IP address, approximate location inferred from IP, diagnostics, app/device information and ad interactions for advertising, measurement and fraud prevention. BillNexa does not pass invoice, signature, customer, product, cloud-account or business records to the ad SDK. No precise location permission is requested. Banners and labeled native ads appear on eligible browsing screens. Limited interstitials may appear on explicit returns to Home from browsing screens. Bill editing, Bill Ready, document preview, export, signature and privacy screens contain no ads. Settings offers an optional rewarded ad, giving a 30-minute pause of automatic ads upon completion; the expiry is stored locally. All features are free with or without ads. You can enable or disable ads in More → Advertising privacy and access required UMP privacy options there. Disabling removes placements and stops new app ad requests; an initialized SDK may remain active until the process closes. See https://policies.google.com/privacy and https://policies.google.com/technologies/ads.
+BillNexa includes Google Mobile Ads (AdMob) and User Messaging Platform (UMP). Ads load automatically when Google UMP permits advertising; no separate BillNexa enable prompt is required. Any previously saved BillNexa advertising opt-out remains respected; previous Start.io consent is not transferred. Google may process device and advertising identifiers, IP address, approximate location inferred from IP, diagnostics, app/device information and ad interactions for advertising, measurement and fraud prevention. BillNexa does not pass invoice, signature, customer, product, cloud-account or business records to the ad SDK. No precise location permission is requested. Banners and labeled native ads appear on eligible browsing screens. Limited interstitials may appear on explicit returns to Home from browsing screens. Bill editing, Bill Ready, document preview, export, signature and privacy screens contain no ads. Settings offers an optional rewarded ad, giving a 30-minute pause of automatic ads upon completion; the expiry is stored locally. All features are free with or without ads. You can enable or disable ads in More → Advertising privacy and access required UMP privacy options there. Disabling removes placements and stops new app ad requests; an initialized SDK may remain active until the process closes. See https://policies.google.com/privacy and https://policies.google.com/technologies/ads.
 
 Exports, sharing and printing
 

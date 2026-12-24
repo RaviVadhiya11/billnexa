@@ -43,3 +43,7 @@ Version 3.4.1 updates the existing shared launcher/header logo to the selected r
 
 ## Current v4.0.24 free release
 Based on the full v4.0.23 application including Supabase login/signup, OTP and recovery, existing encrypted session, Google Drive Studio, backup/restore, currencies, templates and print. All billing and Drive features are unlimited without payments. Start.io and the Android subscription/PayPal client have been removed. AdMob banner, native, interstitial and opt-in rewarded ads use UMP, fresh opt-in, frequency limits and debug test IDs. Older payment-server sources are retained for historical audit and are not invoked by this Android app; any actual external legacy recurring payment arrangements must be managed separately. Test sign-in, signup, OTP, Drive OAuth and signed upgrade on a real phone before publishing.
+
+
+## v4.0.25 direct ads
+No app-specific enable prompt. Advertising is enabled by default for users without a saved advertising choice; UMP manages required consent before any ad request. Existing explicit local opt-outs are retained, and More > Advertising privacy contains a direct privacy link and pause/resume control. Rewarded remains opt-in. All v4 features and signing settings remain unchanged.

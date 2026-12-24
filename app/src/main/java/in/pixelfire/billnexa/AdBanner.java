@@ -1,7 +1,6 @@
 package in.pixelfire.billnexa;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -83,7 +82,7 @@ final class AdBanner {
         // Do not transfer the previous provider's opt-in to Google.
         return c.getSharedPreferences("billnexa_admob_preferences", Context.MODE_PRIVATE);
     }
-    static boolean allowed(Context c) { return prefs(c).getBoolean("allowed",false); }
+    static boolean allowed(Context c) { return prefs(c).getBoolean("allowed",true); }
     private static void set(Activity a, boolean allow) {
         prefs(a).edit().putBoolean("allowed",allow).apply();
         status(allow ? "Waiting for privacy check" : "Disabled by preference");
@@ -129,28 +128,26 @@ final class AdBanner {
     private static boolean privacyOptionsRequired(Activity a) {
         return consent(a).getPrivacyOptionsRequirementStatus() == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED;
     }
+    // A first-run app-specific "enable ads" dialog is not required.
+    // Google UMP remains the source of required consent and privacy options.
     static void preferences(Activity a,Runnable refresh) {
-        AlertDialog.Builder b = new AlertDialog.Builder(a).setTitle("Advertising preferences")
-            .setMessage("All BillNexa features are free, with or without advertising. Google AdMob provides optional banner, native, interstitial and opt-in rewarded ads. Google may process device and advertising identifiers, IP address, diagnostics and ad interactions. No bills, customer records or signatures are sent to the ad SDK. Billing works offline and without ads. Google may request additional privacy choices. Disable ads at any time here.")
-            .setNegativeButton("Disable ads",(d,w)->{set(a,false);refresh.run();})
-            .setPositiveButton("Enable ads",(d,w)->{set(a,true);refresh.run();});
-        if (privacyOptionsRequired(a)) {
-            b.setNeutralButton("Privacy options",(d,w)->{
-                UserMessagingPlatform.showPrivacyOptionsForm(a,error->{
-                    if(!alive(a))return;
-                    if(error!=null)status("Privacy options unavailable");
-                    Session current=sessions.get(a);
-                    if(current!=null)clearAds(current);
-                    refresh.run();
-                });
+        if(!alive(a))return;
+        if(privacyOptionsRequired(a)) {
+            UserMessagingPlatform.showPrivacyOptionsForm(a,error->{
+                if(!alive(a))return;
+                if(error!=null)status("Privacy options unavailable");
+                Session current=sessions.get(a);
+                if(current!=null)clearAds(current);
+                refresh.run();
             });
         } else {
-            b.setNeutralButton("Google ad privacy",(d,w)->{
-                try { a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(POLICY))); }
-                catch(RuntimeException ignored){}
-            });
+            try { a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(POLICY))); }
+            catch(RuntimeException ignored){}
         }
-        b.show();
+    }
+    static void togglePreference(Activity a,Runnable refresh){
+        set(a,!allowed(a));
+        refresh.run();
     }
     private static void consentFinished(Activity a, Session s, boolean success) {
         if(sessions.get(a)!=s)return;
@@ -256,7 +253,7 @@ final class AdBanner {
         if(alive(a))Toast.makeText(a,message,Toast.LENGTH_LONG).show();
     }
     static void rewardedChoice(Activity a){
-        if(!allowed(a)){toast(a,"Enable optional ads in Advertising preferences first, if you wish.");return;}
+        if(!allowed(a)){toast(a,"Automatic advertising is paused. You can resume it in Settings.");return;}
         if(adBreak(a)){toast(a,adBreakStatus(a));return;}
         Session s=session(a);
         if(s.showing||!foreground(a,s))return;
@@ -305,13 +302,7 @@ final class AdBanner {
 
     static void attach(Activity a,LinearLayout parent,String screen){
         if(!eligible(screen)||parent.findViewWithTag(SLOT)!=null)return;
-        if(!allowed(a)){
-            if(!"home".equals(screen)||prefs(a).contains("allowed"))return;
-            TextView choice=label(a,"BillNexa is free · Choose ad preferences",13,0xff53627a,false);
-            choice.setTag(SLOT);choice.setGravity(Gravity.CENTER);choice.setMinHeight(dp(a,48));
-            choice.setFocusable(true);choice.setOnClickListener(v->preferences(a,()->{parent.removeView(choice);attach(a,parent,screen);}));
-            parent.addView(choice,0,new LinearLayout.LayoutParams(-1,-2));return;
-        }
+        if(!allowed(a))return;
         if(adBreak(a))return;
         parent.post(()->{
             if(adBreak(a)||!parent.isAttachedToWindow()||!parent.isShown()||!alive(a)||!allowed(a)||parent.findViewWithTag(SLOT)!=null)return;
