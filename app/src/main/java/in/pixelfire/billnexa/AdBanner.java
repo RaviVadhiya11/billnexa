@@ -45,12 +45,12 @@ final class AdBanner {
     private static final String SLOT = "billnexa-ad-slot";
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final WeakHashMap<Activity,Session> sessions = new WeakHashMap<>();
-    private static final ArrayList<Runnable> sdkWaiters = new ArrayList<>();
     private static boolean sdkStarting, sdkReady;
     private static String lastStatus = "Not requested in this session";
     private static final class Session {
         boolean consentChecked, consentWorking, paused;
         final ArrayList<Runnable> waiting = new ArrayList<>();
+        final ArrayList<Runnable> sdkWaiting = new ArrayList<>();
         final HashSet<AdView> banners = new HashSet<>();
         final HashSet<NativeAd> nativeAds = new HashSet<>();
         final HashSet<View> adSlots = new HashSet<>();
@@ -69,19 +69,22 @@ final class AdBanner {
         prefs(a).edit().putBoolean("allowed",allow).apply();
         status(allow ? "Waiting for privacy check" : "Disabled by preference");
         Session s=session(a);
-        if (!allow) {
-            // Remove visible ads immediately when the user turns advertising off.
-            s.waiting.clear();
-            for (AdView banner : new ArrayList<>(s.banners)) { banner.pause(); banner.destroy(); }
-            s.banners.clear();
-            for (NativeAd nativeAd : new ArrayList<>(s.nativeAds)) nativeAd.destroy();
-            s.nativeAds.clear();
-            for (View slot : new ArrayList<>(s.adSlots)) {
-                if (slot.getParent() instanceof android.view.ViewGroup)
-                    ((android.view.ViewGroup) slot.getParent()).removeView(slot);
-            }
-            s.adSlots.clear();
-        } else s.consentChecked=false;
+        if (!allow) clearAds(s);
+        else s.consentChecked=false;
+    }
+    private static void clearAds(Session s) {
+        s.waiting.clear();
+        s.sdkWaiting.clear();
+        // Detach first: slot listeners own their registered resources.
+        for (View slot : new ArrayList<>(s.adSlots)) {
+            if (slot.getParent() instanceof android.view.ViewGroup)
+                ((android.view.ViewGroup) slot.getParent()).removeView(slot);
+        }
+        s.adSlots.clear();
+        for (AdView banner : new ArrayList<>(s.banners))
+            if(s.banners.remove(banner)) banner.destroy();
+        for (NativeAd ad : new ArrayList<>(s.nativeAds))
+            if(s.nativeAds.remove(ad)) ad.destroy();
     }
     static String status(Context c) { return allowed(c) ? (BuildConfig.DEBUG ? "Test mode · " : "Live mode · ")+lastStatus : "Disabled by preference"; }
     private static void status(String v) { lastStatus=v; android.util.Log.d("BillNexaAds",v); }
@@ -97,13 +100,16 @@ final class AdBanner {
     }
     static void preferences(Activity a,Runnable refresh) {
         AlertDialog.Builder b = new AlertDialog.Builder(a).setTitle("Advertising preferences")
-            .setMessage("Optional Google AdMob ads support BillNexa. Google may process device and advertising identifiers, IP address, diagnostics and ad interactions. No bills, customer records or signatures are sent to the ad SDK. Billing works offline and without ads. Google may request additional privacy choices. Disable ads at any time here.")
+            .setMessage("All BillNexa features are free, with or without advertising. Optional Google AdMob ads support BillNexa. Google may process device and advertising identifiers, IP address, diagnostics and ad interactions. No bills, customer records or signatures are sent to the ad SDK. Billing works offline and without ads. Google may request additional privacy choices. Disable ads at any time here.")
             .setNegativeButton("Disable ads",(d,w)->{set(a,false);refresh.run();})
             .setPositiveButton("Enable ads",(d,w)->{set(a,true);refresh.run();});
         if (privacyOptionsRequired(a)) {
             b.setNeutralButton("Privacy options",(d,w)->{
                 UserMessagingPlatform.showPrivacyOptionsForm(a,error->{
+                    if(!alive(a))return;
                     if(error!=null)status("Privacy options unavailable");
+                    Session current=sessions.get(a);
+                    if(current!=null)clearAds(current);
                     refresh.run();
                 });
             });
@@ -116,6 +122,7 @@ final class AdBanner {
         b.show();
     }
     private static void consentFinished(Activity a, Session s, boolean success) {
+        if(sessions.get(a)!=s)return;
         s.consentWorking=false;
         s.consentChecked=success;
         ArrayList<Runnable> tasks=new ArrayList<>(s.waiting);
@@ -132,7 +139,7 @@ final class AdBanner {
         s.consentWorking=true;
         try {
             consent(a).requestConsentInfoUpdate(a,new ConsentRequestParameters.Builder().build(),()->{
-                if(!alive(a)||!allowed(a)){consentFinished(a,s,false);return;}
+                if(sessions.get(a)!=s||!alive(a)||!allowed(a)){consentFinished(a,s,false);return;}
                 UserMessagingPlatform.loadAndShowConsentFormIfRequired(a,error->consentFinished(a,s,error==null));
             },error->consentFinished(a,s,false));
         }catch(RuntimeException e){consentFinished(a,s,false);}
@@ -140,38 +147,36 @@ final class AdBanner {
     private static void withSdk(Activity a,Runnable task) {
         if(!canRequest(a))return;
         if(sdkReady){task.run();return;}
-        sdkWaiters.add(task);
+        session(a).sdkWaiting.add(task);
         if(sdkStarting)return;
         sdkStarting=true;
+        Context context=a.getApplicationContext();
         new Thread(()->{
             try {
-                MobileAds.initialize(a.getApplicationContext(),initializationStatus->MAIN.post(()->finishSdk(true)));
+                MobileAds.initialize(context,initializationStatus->MAIN.post(()->finishSdk(true)));
             } catch(RuntimeException|LinkageError e){ MAIN.post(()->finishSdk(false)); }
         },"BillNexa-admob-init").start();
     }
     private static void finishSdk(boolean success){
         sdkReady=success;sdkStarting=false;
-        ArrayList<Runnable> tasks=new ArrayList<>(sdkWaiters);sdkWaiters.clear();
-        if(success)for(Runnable task:tasks)task.run();else status("Ad SDK unavailable");
+        for(Session s:new ArrayList<>(sessions.values())) {
+            ArrayList<Runnable> tasks=new ArrayList<>(s.sdkWaiting);s.sdkWaiting.clear();
+            if(success)for(Runnable task:tasks)task.run();
+        }
+        if(!success)status("Ad SDK unavailable");
     }
     static void pause(Activity a){Session s=sessions.get(a);if(s!=null){s.paused=true;for(AdView banner:new ArrayList<>(s.banners))banner.pause();}}
     static void resume(Activity a){Session s=sessions.get(a);if(s!=null){s.paused=false;if(canRequest(a))for(AdView banner:new ArrayList<>(s.banners))banner.resume();}}
-    static void destroy(Activity a){Session s=sessions.remove(a);if(s!=null){
-        s.waiting.clear();
-        for(AdView banner:new ArrayList<>(s.banners))banner.destroy();
-        s.banners.clear();
-        for(NativeAd nativeAd:new ArrayList<>(s.nativeAds))nativeAd.destroy();
-        s.nativeAds.clear();s.adSlots.clear();
-    }}
+    static void destroy(Activity a){Session s=sessions.remove(a);if(s!=null)clearAds(s);}
 
     static void attach(Activity a,LinearLayout parent,String screen){
         if(!eligible(screen)||parent.findViewWithTag(SLOT)!=null)return;
         if(!allowed(a)){
             if(!"home".equals(screen)||prefs(a).contains("allowed"))return;
-            TextView choice=label(a,"Support BillNexa with optional ads · Choose preferences",13,0xff53627a,false);
+            TextView choice=label(a,"BillNexa is free · Choose ad preferences",13,0xff53627a,false);
             choice.setTag(SLOT);choice.setGravity(Gravity.CENTER);choice.setMinHeight(dp(a,48));
             choice.setFocusable(true);choice.setOnClickListener(v->preferences(a,()->{parent.removeView(choice);attach(a,parent,screen);}));
-            parent.addView(choice,new LinearLayout.LayoutParams(-1,-2));return;
+            parent.addView(choice,0,new LinearLayout.LayoutParams(-1,-2));return;
         }
         parent.post(()->{
             if(!parent.isAttachedToWindow()||!parent.isShown()||!alive(a)||!allowed(a)||parent.findViewWithTag(SLOT)!=null)return;
@@ -211,7 +216,7 @@ final class AdBanner {
             public void onViewDetachedFromWindow(View v){if(s.banners.remove(banner))banner.destroy();}
         });
         banner.setAdListener(new AdListener(){
-            @Override public void onAdLoaded(){if(slot.isAttachedToWindow()&&canRequest(a)){slot.setVisibility(View.VISIBLE);status("Banner received");if(s.paused)banner.pause();}}
+            @Override public void onAdLoaded(){if(s.banners.contains(banner)&&slot.isAttachedToWindow()&&canRequest(a)){slot.setVisibility(View.VISIBLE);status("Banner received");if(s.paused)banner.pause();}}
             @Override public void onAdFailedToLoad(LoadAdError error){slot.setVisibility(View.GONE);status("Banner unavailable: "+error.getCode());}
             @Override public void onAdImpression(){status("Banner impression reported");}
         });
@@ -235,14 +240,15 @@ final class AdBanner {
             public void onViewAttachedToWindow(View v){}
             public void onViewDetachedFromWindow(View v){
                 if(rendered[0]!=null){rendered[0].destroy();rendered[0]=null;}
-                if(held[0]!=null){current.nativeAds.remove(held[0]);held[0].destroy();held[0]=null;}
+                if(held[0]!=null){if(current.nativeAds.remove(held[0]))held[0].destroy();held[0]=null;}
             }
         });
         new AdLoader.Builder(a,BuildConfig.DEBUG?TEST_NATIVE:NATIVE)
             .forNativeAd(ad->{
                 if(!slot.isAttachedToWindow()||!canRequest(a)){ad.destroy();return;}
+                held[0]=ad;current.nativeAds.add(ad);
                 try{
-                    NativeAdView view=new NativeAdView(a);held[0]=ad;rendered[0]=view;current.nativeAds.add(ad);
+                    NativeAdView view=new NativeAdView(a);rendered[0]=view;
                     LinearLayout card=new LinearLayout(a);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(a,14),dp(a,10),dp(a,14),dp(a,14));
                     card.setBackground(surface(a,Color.WHITE,0xffdfe5ee));view.addView(card,new FrameLayout.LayoutParams(-1,-2));
                     FrameLayout top=new FrameLayout(a); add(card,top);
@@ -264,7 +270,7 @@ final class AdBanner {
                     TextView rating=label(a,"",12,0xff53627a,false);asset(card,rating,ad.getStarRating()==null?null:String.valueOf(ad.getStarRating())+" / 5");view.setStarRatingView(rating);
                     TextView cta=label(a,"",14,Color.WHITE,true);asset(card,cta,ad.getCallToAction());cta.setGravity(Gravity.CENTER);cta.setMinHeight(dp(a,48));cta.setBackground(surface(a,0xff17365c,0));view.setCallToActionView(cta);
                     view.setNativeAd(ad);add(slot,view);slot.setVisibility(View.VISIBLE);status("Native ad received");
-                }catch(RuntimeException e){if(rendered[0]!=null)rendered[0].destroy();rendered[0]=null;current.nativeAds.remove(ad);held[0]=null;ad.destroy();slot.setVisibility(View.GONE);status("Native ad unavailable");}
+                }catch(RuntimeException e){if(rendered[0]!=null)rendered[0].destroy();rendered[0]=null;if(current.nativeAds.remove(ad))ad.destroy();held[0]=null;slot.setVisibility(View.GONE);status("Native ad unavailable");}
             })
             .withAdListener(new AdListener(){
                 @Override public void onAdFailedToLoad(LoadAdError e){slot.setVisibility(View.GONE);status("Native ad unavailable: "+e.getCode());}
