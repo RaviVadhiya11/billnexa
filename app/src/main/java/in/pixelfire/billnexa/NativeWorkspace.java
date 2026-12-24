@@ -67,7 +67,7 @@ final class NativeWorkspace extends LinearLayout {
         screen=next;results=null;removeAllViews();
         LinearLayout header=row();pad(header,12);header.setBackgroundColor(NAVY);
         ImageView logo=new ImageView(activity);logo.setImageResource(R.drawable.billnexa_logo);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);header.addView(logo,new LayoutParams(dp(48),dp(48)));gap(header,8);
-        LinearLayout brand=col();add(brand,text("BILLNEXA",22,GOLD,true));add(brand,text("PREMIUM BUSINESS BILLING",9,0xfff7e0a6,true));weight(header,brand);
+        LinearLayout brand=col();add(brand,text("BILLNEXA",22,GOLD,true));add(brand,text("FREE BUSINESS BILLING",9,0xfff7e0a6,true));weight(header,brand);
         TextView create=button("+ New bill",true,()->actions.run("newInvoice()"));header.addView(create,new LayoutParams(LayoutParams.WRAP_CONTENT,LayoutParams.WRAP_CONTENT));add(this,header);
         ScrollView scroll=new ScrollView(activity);scroll.setFillViewport(true);scroll.setClipToPadding(false);body=col();pad(body,14);scroll.addView(body,new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));addView(scroll,new LayoutParams(LayoutParams.MATCH_PARENT,0,1));
         if("home".equals(screen))home();else if("invoices".equals(screen))history();else if("ledger".equals(screen))ledger();else settings();
@@ -124,9 +124,9 @@ final class NativeWorkspace extends LinearLayout {
     private void addArrow(LinearLayout r){TextView t=text("›",25,0xff956315,true);r.addView(t,new LayoutParams(dp(22),LayoutParams.WRAP_CONTENT));}
     private void settings(){
         heading(body,"Settings","Manage your business, privacy and app preferences.");
-        LinearLayout c=card(body);surface(c,0xff17365c,16,0);add(c,text(data.optString("business").isEmpty()?"Your business":data.optString("business"),21,WHITE,true));gap(c,5);add(c,text("BillNexa · Version 3.5.0",13,GOLD,false));
+        LinearLayout c=card(body);surface(c,0xff17365c,16,0);add(c,text(data.optString("business").isEmpty()?"Your business":data.optString("business"),21,WHITE,true));gap(c,5);add(c,text("BillNexa · Version "+BuildConfig.VERSION_NAME,13,GOLD,false));
         settingsGroup("Business",new String[][]{{"Template Studio","30 bill designs and default template","templates"},{"Business profile","Shop name, logo and GSTIN","profile"},{"Saved signature","Draw or upload JPG / PNG signature","signature"},{"Inventory & stock","Product quantities","inventory"},{"Sales reports","Business performance","reports"},{"Quotations","Create estimates","quotes"},{"Customer ledger","Outstanding balances","ledger"}});
-        LinearLayout ads=card(body);section(ads,"Advertising & privacy");add(ads,text("Optional banner & native ads · "+(AdBanner.allowed(activity)?"Enabled":"Disabled"),13,MUTED,false));gap(ads,5);add(ads,text(AdBanner.status(activity),12,MUTED,false));gap(ads,8);add(ads,button("Advertising preferences",false,()->actions.run("adPrivacy()")));
+        LinearLayout ads=card(body);section(ads,"Advertising & privacy");add(ads,text("All features are free and unlimited. No subscriptions, purchases or ad watching required.",13,MUTED,false));gap(ads,5);add(ads,text("Optional banner & native ads · "+(AdBanner.allowed(activity)?"Enabled":"Disabled"),13,MUTED,false));gap(ads,5);add(ads,text(AdBanner.status(activity),12,MUTED,false));gap(ads,8);add(ads,button("Advertising preferences",false,()->actions.run("adPrivacy()")));
         settingsGroup("Data & security",new String[][]{{"Backup & restore","Export and import local records","backupsettings"},{"Privacy & data controls","Manage or delete local data","datacontrols"}});
         settingsGroup("Legal & support",new String[][]{{"Privacy Policy","How information is handled","privacy"},{"Terms of Use","Usage rules","terms"},{"Help & FAQ","Common questions","help"},{"Contact Support","Email the developer","support"},{"About BillNexa","App information","about"}});
     }

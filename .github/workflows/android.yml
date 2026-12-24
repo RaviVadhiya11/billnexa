@@ -60,7 +60,7 @@ jobs:
           path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
       - name: Build signed distribution APK and AAB
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed_release }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.signed_release) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[signed-oppo]')) }}
         shell: bash
         env:
           BILLNEXA_KEYSTORE_BASE64: ${{ secrets.BILLNEXA_KEYSTORE_BASE64 }}
@@ -94,16 +94,17 @@ jobs:
           echo "Signing credentials verified."
           gradle :app:assembleRelease :app:bundleRelease --no-daemon --max-workers=2
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging app/build/outputs/apk/release/app-release.apk | grep -F "package: name='in.pixelfire.billnexa'"
           sha256sum app/build/outputs/apk/release/app-release.apk > app/build/outputs/apk/release/app-release.apk.sha256
           jarsigner -verify app/build/outputs/bundle/release/app-release.aab
       - uses: actions/upload-artifact@v4
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed_release }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.signed_release) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[signed-oppo]')) }}
         with:
           name: BillNexa-signed-Play-AAB
           path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed_release }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.signed_release) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[signed-oppo]')) }}
         with:
           name: BillNexa-signed-distribution-APK
           path: |

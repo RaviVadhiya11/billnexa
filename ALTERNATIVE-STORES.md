@@ -1,20 +1,20 @@
-# BillNexa 3.5.0 — Alternative store release
+# BillNexa 3.5.1 — Alternative store release
 
-Package: in.pixelfire.billnexa; version code 20; min Android 6; target Android 16.
+Package: in.pixelfire.billnexa; version code 21; min Android 6; target Android 16.
 
 ## Build and publish
 1. Create or reuse the correct **app-signing** keystore locally. Keep encrypted backups; do not commit credentials. Preserve the signing key of any previous public APK.
 2. Configure BILLNEXA_KEYSTORE_BASE64, BILLNEXA_STORE_PASSWORD, BILLNEXA_KEY_ALIAS and BILLNEXA_KEY_PASSWORD in Actions secrets. Run Build BillNexa APK manually with signed_release=true.
 3. Download BillNexa-signed-distribution-APK. Verify its signature, certificate and SHA-256 checksum. Install on a real phone and test an update from the previous signed version without losing records.
-4. Xiaomi GetApps: https://global.developer.mi.com/ . PhonePe Appstore developer portal: https://developer.phonepeappstore.com/ . Samsung Galaxy Store Seller Portal: https://seller.samsungapps.com/ . Create developer accounts, complete current verification and submit the signed APK, real screenshots, icon, public privacy URL, support details and store declarations. Approval is not guaranteed.
+4. OPPO App Market: use the OPPO developer portal and submit the verified signed APK. Xiaomi GetApps: https://global.developer.mi.com/ . PhonePe Appstore developer portal: https://developer.phonepeappstore.com/ . Samsung Galaxy Store Seller Portal: https://seller.samsungapps.com/ . Create developer accounts, complete current verification and submit the signed APK, real screenshots, icon, public privacy URL, support details and store declarations. Approval is not guaranteed.
 
 ## Store listing draft
 Title: BillNexa – Bill & Invoice Maker
 Short description: Create bills, GST invoices and quotations; manage stock and payments offline.
-Full description: BillNexa is a native Android billing workspace for retailers, freelancers and small businesses. Create and share PDF or JPG bills, organize customers and products, track outstanding payments, manage optional inventory and export local backups. Tax compliance must be checked independently. No payments are processed by the app.
+Full description: BillNexa is a native Android billing workspace for retailers, freelancers and small businesses. Create and share PDF or JPG bills, organize customers and products, track outstanding payments, manage optional inventory and export local backups. Tax compliance must be checked independently. All included features are free and unlimited, with optional advertisements and no subscriptions or in-app purchases. No payments are processed by the app.
 
 ## Ads phase (integrated; verification pending)
-Google AdMob replaces Start.io. Banner and Native Advanced ads use a fresh opt-in, Google UMP privacy checks, demo IDs in debug and BillNexa live IDs in release. Publish required consent messages in AdMob Privacy & messaging, publish the signed APK on Xiaomi GetApps and link its listing using the unchanged package name. Check review and payment status; no live ads are guaranteed. Test consent, opt-out, no-fill, offline use, lifecycle and the merged manifest. Never click live ads for testing.
+Google AdMob replaces Start.io. Banner and Native Advanced ads use a fresh opt-in, Google UMP privacy checks, demo IDs in debug and BillNexa live IDs in release. Publish required consent messages in AdMob Privacy & messaging, publish the signed APK on OPPO App Market (or another supported store) and link its public listing using the unchanged package name. Check review and payment status; no live ads are guaranteed. Test consent, opt-out, no-fill, offline use, lifecycle and the merged manifest. Never click live ads for testing.
 
 ## Release QA (pending)
 - Clean installation and signed upgrade; offline launch and migration; backup and restore.

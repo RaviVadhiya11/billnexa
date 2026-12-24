@@ -1,6 +1,6 @@
-# BillNexa — Offline billing studio v3.5.0
+# BillNexa — Offline billing studio v3.5.1
 
-Package: `in.pixelfire.billnexa`. Android 16 target (API 36), minimum API 23. JDK 17, Gradle 8.11.1, Android Gradle Plugin 8.10.1. No account required. Optional Google AdMob browsing-screen banner and native advertising uses internet access; core billing works offline. Native PDF/JPG output, offline catalogue, invoices and backups.
+Package: `in.pixelfire.billnexa`. Android 16 target (API 36), minimum API 23. JDK 17, Gradle 8.11.1, Android Gradle Plugin 8.10.1. No account required. Every included feature is free and unlimited; no subscription, in-app purchase or ad-viewing requirement. Optional Google AdMob browsing-screen banner and native advertising uses internet access; core billing works offline. Native PDF/JPG output, offline catalogue, invoices and backups.
 
 ## Build
 GitHub Actions → Build BillNexa APK. Pushes build a debug APK for device tests and an unsigned release AAB for compilation verification. Do NOT upload the unsigned AAB or debug APK to Play Console.
@@ -43,3 +43,7 @@ Version 3.4.1 updates the existing shared launcher/header logo to the selected r
 
 ## v3.5.0 Xiaomi GetApps / AdMob
 Package and signing setup remain unchanged. Build debug for test ads; manually run the signed_release workflow for distribution. Publish the signed APK through Xiaomi GetApps, then link the publicly available listing in AdMob with package in.pixelfire.billnexa. Create the required consent messages under AdMob Privacy & messaging before release. Verify app readiness; live ads are not guaranteed until approval. Review SDK privacy disclosures and test offline mode, opt-out, consent UI, and both ad formats on physical devices.
+
+
+## v3.5.1 OPPO App Market
+Stable native edition with optional AdMob ads. Ad consent and lifecycle cleanup revised. Use the existing signing key and the verified signed distribution APK. Link the public OPPO listing in AdMob, configure applicable Privacy & messaging forms, and check app readiness. Do not upload debug or unsigned artifacts. Test signed upgrades and local data preservation on a physical device; this stable branch does not incorporate the separate v4 cloud-backup branch.
