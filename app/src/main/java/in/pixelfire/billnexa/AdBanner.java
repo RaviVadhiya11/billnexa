@@ -11,6 +11,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.widget.Toast;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -18,6 +20,12 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.google.android.gms.ads.AdListener;
+import com.google.android.gms.ads.AdError;
+import com.google.android.gms.ads.FullScreenContentCallback;
+import com.google.android.gms.ads.interstitial.InterstitialAd;
+import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
+import com.google.android.gms.ads.rewarded.RewardedAd;
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
 import com.google.android.gms.ads.AdLoader;
 import com.google.android.gms.ads.AdRequest;
 import com.google.android.gms.ads.AdSize;
@@ -39,6 +47,12 @@ import java.util.WeakHashMap;
 final class AdBanner {
     private static final String BANNER = "ca-app-pub-9813341758678162/8008542321";
     private static final String NATIVE = "ca-app-pub-9813341758678162/1407620742";
+    private static final String INTERSTITIAL = "ca-app-pub-9813341758678162/5693395821";
+    private static final String REWARDED = "ca-app-pub-9813341758678162/7579670053";
+    private static final String TEST_INTERSTITIAL = "ca-app-pub-3940256099942544/1033173712";
+    private static final String TEST_REWARDED = "ca-app-pub-3940256099942544/5224354917";
+    private static final long AD_BREAK_MS=30*60_000L, MIN_SESSION_MS=3*60_000L,
+        FULLSCREEN_GAP_MS=5*60_000L, MAX_AGE_MS=55*60_000L, RETRY_MS=30_000L;
     private static final String TEST_BANNER = "ca-app-pub-3940256099942544/9214589741";
     private static final String TEST_NATIVE = "ca-app-pub-3940256099942544/2247696110";
     private static final String POLICY = "https://policies.google.com/technologies/ads";
@@ -48,7 +62,12 @@ final class AdBanner {
     private static boolean sdkStarting, sdkReady;
     private static String lastStatus = "Not requested in this session";
     private static final class Session {
-        boolean consentChecked, consentWorking, paused;
+        boolean consentChecked, consentWorking, paused, showing, loadingInterstitial, loadingRewarded;
+        int generation, homeReturns, interstitials;
+        final long started=SystemClock.elapsedRealtime();
+        long lastFullscreen=-FULLSCREEN_GAP_MS, interstitialAt, rewardedAt, retryInterstitial, retryRewarded;
+        InterstitialAd interstitial;
+        RewardedAd rewarded;
         final ArrayList<Runnable> waiting = new ArrayList<>();
         final ArrayList<Runnable> sdkWaiting = new ArrayList<>();
         final HashSet<AdView> banners = new HashSet<>();
@@ -75,6 +94,9 @@ final class AdBanner {
     private static void clearAds(Session s) {
         s.waiting.clear();
         s.sdkWaiting.clear();
+        s.generation++;
+        s.interstitial=null;s.rewarded=null;
+        s.loadingInterstitial=false;s.loadingRewarded=false;
         // Detach first: slot listeners own their registered resources.
         for (View slot : new ArrayList<>(s.adSlots)) {
             if (slot.getParent() instanceof android.view.ViewGroup)
@@ -95,12 +117,21 @@ final class AdBanner {
     private static boolean alive(Activity a) { return !a.isFinishing() && !a.isDestroyed(); }
     private static ConsentInformation consent(Activity a) { return UserMessagingPlatform.getConsentInformation(a); }
     private static boolean canRequest(Activity a) { return alive(a) && allowed(a) && consent(a).canRequestAds(); }
+    static boolean adBreak(Context c){return prefs(c).getLong("ad_break_until",0)>System.currentTimeMillis();}
+    static String adBreakStatus(Context c){
+        long remaining=prefs(c).getLong("ad_break_until",0)-System.currentTimeMillis();
+        return remaining>0?"Ad break active · "+((remaining+59_999L)/60_000L)+" min left":"Watch one optional ad for 30 minutes without automatic ads.";
+    }
+    private static boolean automaticAds(Activity a){return canRequest(a)&&!adBreak(a);}
+    private static boolean foreground(Activity a,Session s){
+        return sessions.get(a)==s && alive(a) && !s.paused && a.hasWindowFocus();
+    }
     private static boolean privacyOptionsRequired(Activity a) {
         return consent(a).getPrivacyOptionsRequirementStatus() == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED;
     }
     static void preferences(Activity a,Runnable refresh) {
         AlertDialog.Builder b = new AlertDialog.Builder(a).setTitle("Advertising preferences")
-            .setMessage("All BillNexa features are free, with or without advertising. Optional Google AdMob ads support BillNexa. Google may process device and advertising identifiers, IP address, diagnostics and ad interactions. No bills, customer records or signatures are sent to the ad SDK. Billing works offline and without ads. Google may request additional privacy choices. Disable ads at any time here.")
+            .setMessage("All BillNexa features are free, with or without advertising. Google AdMob provides optional banner, native, interstitial and opt-in rewarded ads. Google may process device and advertising identifiers, IP address, diagnostics and ad interactions. No bills, customer records or signatures are sent to the ad SDK. Billing works offline and without ads. Google may request additional privacy choices. Disable ads at any time here.")
             .setNegativeButton("Disable ads",(d,w)->{set(a,false);refresh.run();})
             .setPositiveButton("Enable ads",(d,w)->{set(a,true);refresh.run();});
         if (privacyOptionsRequired(a)) {
@@ -169,6 +200,109 @@ final class AdBanner {
     static void resume(Activity a){Session s=sessions.get(a);if(s!=null){s.paused=false;if(canRequest(a))for(AdView banner:new ArrayList<>(s.banners))banner.resume();}}
     static void destroy(Activity a){Session s=sessions.remove(a);if(s!=null)clearAds(s);}
 
+    // Preload only after UMP and SDK initialization. Never display from a load callback.
+    private static void preloadInterstitial(Activity a,Session s){
+        long now=SystemClock.elapsedRealtime();
+        if(!automaticAds(a)||s.paused||s.showing||s.interstitials>=3)return;
+        if(s.interstitial!=null && now-s.interstitialAt>=MAX_AGE_MS)s.interstitial=null;
+        if(s.interstitial!=null||s.loadingInterstitial||now<s.retryInterstitial)return;
+        s.loadingInterstitial=true;int generation=s.generation;
+        try{
+            InterstitialAd.load(a,BuildConfig.DEBUG?TEST_INTERSTITIAL:INTERSTITIAL,
+                new AdRequest.Builder().build(),new InterstitialAdLoadCallback(){
+                @Override public void onAdLoaded(InterstitialAd ad){
+                    if(sessions.get(a)!=s||s.generation!=generation)return;
+                    s.loadingInterstitial=false;
+                    if(automaticAds(a)){s.interstitial=ad;s.interstitialAt=SystemClock.elapsedRealtime();}
+                }
+                @Override public void onAdFailedToLoad(LoadAdError error){
+                    if(sessions.get(a)!=s||s.generation!=generation)return;
+                    s.loadingInterstitial=false;s.retryInterstitial=SystemClock.elapsedRealtime()+RETRY_MS;
+                }
+            });
+        }catch(RuntimeException|LinkageError e){s.loadingInterstitial=false;s.retryInterstitial=now+RETRY_MS;}
+    }
+    // Called ONLY by explicit navigation from a browsing screen to the Home tab.
+    static void returnHome(Activity a,String from,Runnable next){
+        Session s=sessions.get(a);
+        if(s==null||!eligible(from)||"home".equals(from)||!automaticAds(a)||!foreground(a,s)){
+            next.run();return;
+        }
+        if(s.showing)return;
+        s.homeReturns++;
+        long now=SystemClock.elapsedRealtime();
+        if(s.interstitial!=null && now-s.interstitialAt>=MAX_AGE_MS)s.interstitial=null;
+        if(s.homeReturns<3||now-s.started<MIN_SESSION_MS||now-s.lastFullscreen<FULLSCREEN_GAP_MS||
+            s.interstitials>=3||s.interstitial==null){
+            next.run();preloadInterstitial(a,s);return;
+        }
+        InterstitialAd ad=s.interstitial;s.interstitial=null;s.showing=true;
+        s.homeReturns=0;s.lastFullscreen=now;s.interstitials++;
+        final boolean[] completed={false};
+        Runnable finish=()->{
+            if(completed[0])return;completed[0]=true;
+            s.showing=false;
+            if(sessions.get(a)==s&&alive(a))next.run();
+        };
+        try{
+            ad.setFullScreenContentCallback(new FullScreenContentCallback(){
+                @Override public void onAdDismissedFullScreenContent(){finish.run();}
+                @Override public void onAdFailedToShowFullScreenContent(AdError error){finish.run();}
+            });
+            ad.show(a);
+        }catch(RuntimeException|LinkageError e){finish.run();}
+    }
+    private static void toast(Activity a,String message){
+        if(alive(a))Toast.makeText(a,message,Toast.LENGTH_LONG).show();
+    }
+    static void rewardedChoice(Activity a){
+        if(!allowed(a)){toast(a,"Enable optional ads in Advertising preferences first, if you wish.");return;}
+        if(adBreak(a)){toast(a,adBreakStatus(a));return;}
+        Session s=session(a);
+        if(s.showing||!foreground(a,s))return;
+        long now=SystemClock.elapsedRealtime();
+        if(s.rewarded!=null&&now-s.rewardedAt>=MAX_AGE_MS)s.rewarded=null;
+        if(s.rewarded!=null&&s.consentChecked&&canRequest(a)){
+            RewardedAd ad=s.rewarded;s.rewarded=null;s.showing=true;s.lastFullscreen=now;
+            final boolean[] earned={false};
+            try{
+                ad.setFullScreenContentCallback(new FullScreenContentCallback(){
+                    @Override public void onAdDismissedFullScreenContent(){s.showing=false;}
+                    @Override public void onAdFailedToShowFullScreenContent(AdError error){s.showing=false;toast(a,"Video unavailable. All features remain free.");}
+                });
+                ad.show(a,reward->{
+                    if(earned[0])return;earned[0]=true;
+                    prefs(a.getApplicationContext()).edit().putLong("ad_break_until",System.currentTimeMillis()+AD_BREAK_MS).apply();
+                    Session active=sessions.get(a);if(active!=null)clearAds(active);
+                    toast(a,"30-minute ad break activated.");
+                });
+            }catch(RuntimeException|LinkageError e){s.showing=false;toast(a,"Video unavailable. All features remain free.");}
+            return;
+        }
+        if(s.loadingRewarded){toast(a,"Video is loading. Tap again when ready.");return;}
+        if(now<s.retryRewarded){toast(a,"Video currently unavailable. Try later.");return;}
+        toast(a,"Preparing optional video. Tap again when ready.");
+        withConsent(a,()->withSdk(a,()->{
+            if(sessions.get(a)!=s||!canRequest(a)||adBreak(a)||s.loadingRewarded||s.rewarded!=null)return;
+            s.loadingRewarded=true;int generation=s.generation;
+            try{
+                RewardedAd.load(a,BuildConfig.DEBUG?TEST_REWARDED:REWARDED,
+                    new AdRequest.Builder().build(),new RewardedAdLoadCallback(){
+                    @Override public void onAdLoaded(RewardedAd ad){
+                        if(sessions.get(a)!=s||s.generation!=generation)return;
+                        s.loadingRewarded=false;
+                        if(canRequest(a)&&!adBreak(a)){s.rewarded=ad;s.rewardedAt=SystemClock.elapsedRealtime();if(foreground(a,s))toast(a,"Video ready. Tap the reward button again to watch.");}
+                    }
+                    @Override public void onAdFailedToLoad(LoadAdError error){
+                        if(sessions.get(a)!=s||s.generation!=generation)return;
+                        s.loadingRewarded=false;s.retryRewarded=SystemClock.elapsedRealtime()+RETRY_MS;
+                        if(foreground(a,s))toast(a,"Video unavailable. All features remain free.");
+                    }
+                });
+            }catch(RuntimeException|LinkageError e){s.loadingRewarded=false;s.retryRewarded=SystemClock.elapsedRealtime()+RETRY_MS;}
+        }));
+    }
+
     static void attach(Activity a,LinearLayout parent,String screen){
         if(!eligible(screen)||parent.findViewWithTag(SLOT)!=null)return;
         if(!allowed(a)){
@@ -178,8 +312,9 @@ final class AdBanner {
             choice.setFocusable(true);choice.setOnClickListener(v->preferences(a,()->{parent.removeView(choice);attach(a,parent,screen);}));
             parent.addView(choice,0,new LinearLayout.LayoutParams(-1,-2));return;
         }
+        if(adBreak(a))return;
         parent.post(()->{
-            if(!parent.isAttachedToWindow()||!parent.isShown()||!alive(a)||!allowed(a)||parent.findViewWithTag(SLOT)!=null)return;
+            if(adBreak(a)||!parent.isAttachedToWindow()||!parent.isShown()||!alive(a)||!allowed(a)||parent.findViewWithTag(SLOT)!=null)return;
             int width=(int)((parent.getWidth()-parent.getPaddingLeft()-parent.getPaddingRight())/a.getResources().getDisplayMetrics().density);
             if(width<250){status("Screen too narrow for ads");return;}
             LinearLayout slot=new LinearLayout(a);slot.setTag(SLOT);slot.setOrientation(LinearLayout.VERTICAL);slot.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -192,7 +327,8 @@ final class AdBanner {
                 public void onViewDetachedFromWindow(View v){current.adSlots.remove(slot);}
             });
             withConsent(a,()->withSdk(a,()->{
-                if(!slot.isAttachedToWindow()||!canRequest(a))return;
+                if(!slot.isAttachedToWindow()||!automaticAds(a))return;
+                preloadInterstitial(a,current);
                 try {
                     if("products".equals(screen))loadNative(a,slot);else loadBanner(a,slot,width);
                 }catch(RuntimeException|LinkageError e){slot.setVisibility(View.GONE);status("Ad unavailable");}
@@ -216,7 +352,7 @@ final class AdBanner {
             public void onViewDetachedFromWindow(View v){if(s.banners.remove(banner))banner.destroy();}
         });
         banner.setAdListener(new AdListener(){
-            @Override public void onAdLoaded(){if(s.banners.contains(banner)&&slot.isAttachedToWindow()&&canRequest(a)){slot.setVisibility(View.VISIBLE);status("Banner received");if(s.paused)banner.pause();}}
+            @Override public void onAdLoaded(){if(s.banners.contains(banner)&&slot.isAttachedToWindow()&&automaticAds(a)){slot.setVisibility(View.VISIBLE);status("Banner received");if(s.paused)banner.pause();}}
             @Override public void onAdFailedToLoad(LoadAdError error){slot.setVisibility(View.GONE);status("Banner unavailable: "+error.getCode());}
             @Override public void onAdImpression(){status("Banner impression reported");}
         });
@@ -245,7 +381,7 @@ final class AdBanner {
         });
         new AdLoader.Builder(a,BuildConfig.DEBUG?TEST_NATIVE:NATIVE)
             .forNativeAd(ad->{
-                if(!slot.isAttachedToWindow()||!canRequest(a)){ad.destroy();return;}
+                if(!slot.isAttachedToWindow()||!automaticAds(a)){ad.destroy();return;}
                 held[0]=ad;current.nativeAds.add(ad);
                 try{
                     NativeAdView view=new NativeAdView(a);rendered[0]=view;
