@@ -1,4 +1,4 @@
-# BillNexa — Offline billing studio v3.5.1
+# BillNexa — Offline billing studio v3.5.2
 
 Package: `in.pixelfire.billnexa`. Android 16 target (API 36), minimum API 23. JDK 17, Gradle 8.11.1, Android Gradle Plugin 8.10.1. No account required. Every included feature is free and unlimited; no subscription, in-app purchase or ad-viewing requirement. Optional Google AdMob browsing-screen banner and native advertising uses internet access; core billing works offline. Native PDF/JPG output, offline catalogue, invoices and backups.
 
@@ -47,3 +47,7 @@ Package and signing setup remain unchanged. Build debug for test ads; manually r
 
 ## v3.5.1 OPPO App Market
 Stable native edition with optional AdMob ads. Ad consent and lifecycle cleanup revised. Use the existing signing key and the verified signed distribution APK. Link the public OPPO listing in AdMob, configure applicable Privacy & messaging forms, and check app readiness. Do not upload debug or unsigned artifacts. Test signed upgrades and local data preservation on a physical device; this stable branch does not incorporate the separate v4 cloud-backup branch.
+
+
+## v3.5.2 fullscreen ads
+Existing banner/native placements remain. Interstitials: explicit return to Home from browsing only, at least three eligible returns, three minutes after session start, five minutes since last fullscreen ad and maximum three interstitials per activity session; unavailable ads never delay navigation. Rewarded: Settings > Watch 1 ad · 30 min ad break, explicitly tap when loaded, completion grants 30 minutes without automatic ads. No feature requires an ad. Both formats respect UMP and optional advertising preferences; debug test IDs, live IDs in release. Test dismiss, failed load, opt-out, reward, background and navigation on a physical device.

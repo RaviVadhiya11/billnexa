@@ -1,6 +1,6 @@
-# BillNexa 3.5.1 — Alternative store release
+# BillNexa 3.5.2 — Alternative store release
 
-Package: in.pixelfire.billnexa; version code 21; min Android 6; target Android 16.
+Package: in.pixelfire.billnexa; version code 22; min Android 6; target Android 16.
 
 ## Build and publish
 1. Create or reuse the correct **app-signing** keystore locally. Keep encrypted backups; do not commit credentials. Preserve the signing key of any previous public APK.
@@ -30,3 +30,7 @@ Google AdMob replaces Start.io. Banner and Native Advanced ads use a fresh opt-i
 
 ## v3.4.1 checks
 Verify each of the 30 template variants in PDF, JPG and print, long invoices, GST/non-GST, logo/signature, old backup compatibility, default selection and per-bill persistence. Verify ready dialog on small/large screens, all export actions, and the ad-free ready dialog. Existing app dialogs share the new theme. Live ad fill and store review remain pending.
+
+
+## v3.5.2 fullscreen checks
+Verify limited Home-return interstitials, optional rewarded ad completion and expiry, opt-out and UMP, no ads on billing/export screens, no blocking on offline/no-fill and no payment gates. Do not click live ads in testing. The new rewarded and interstitial ad units may need approval/serving time.
