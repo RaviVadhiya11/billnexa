@@ -20,7 +20,7 @@ import java.util.Locale;
 /** Native Android workspace. All data is supplied by the native local store. */
 final class NativeWorkspace extends LinearLayout {
     interface Actions { void run(String command); }
-    private static final int NAVY=0xff07162e, GOLD=0xfff5c65e, INK=0xff10223e, MUTED=0xff53627a, BG=0xffeef1f6, WHITE=Color.WHITE, BORDER=0xffdfe5ee;
+    private static final int NAVY=0xff07162e, GOLD=0xfff5c65e, INK=0xff10223e, MUTED=0xff53627a, BG=0xfff2f6f8, WHITE=Color.WHITE, BORDER=0xffdfe5ee;
     private final Activity activity;
     private final Actions actions;
     private LinearLayout body,bar,results,filters;
@@ -104,6 +104,7 @@ final class NativeWorkspace extends LinearLayout {
     void show(JSONObject snapshot){
         data=snapshot;String next=snapshot.optString("screen");
         if(!next.equals(screen)){query="";filter="all";sort="recent";limit=40;}
+        if(pendingOnly&&"invoices".equals(next)){filter="Due";pendingOnly=false;}
         screen=next;results=null;removeAllViews();
         compactHeader();
         ScrollView scroll=new ScrollView(activity);scroll.setFillViewport(true);scroll.setClipToPadding(false);body=col();pad(body,14);scroll.addView(body,new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));addView(scroll,new LayoutParams(LayoutParams.MATCH_PARENT,0,1));
@@ -115,40 +116,106 @@ final class NativeWorkspace extends LinearLayout {
     private LinearLayout toolTile(String icon,String title,String detail,int tint,Runnable action){
         LinearLayout tile=col();pad(tile,12);StudioDesign.card(tile);tile.setMinimumHeight(dp(98));tile.setGravity(Gravity.TOP);tile.setFocusable(true);tile.setContentDescription(title+", "+detail);tile.setOnClickListener(v->action.run());
         tile.setForeground(new RippleDrawable(ColorStateList.valueOf(0x2207162e),null,shape(WHITE,18,0)));
-        LinearLayout top=row();StudioDesign.Icon symbol=new StudioDesign.Icon(activity,icon,tint);symbol.setBackground(shape(0xffedf2f8,10,0));symbol.setPadding(dp(5),dp(5),dp(5),dp(5));top.addView(symbol,new LayoutParams(dp(32),dp(32)));View space=new View(activity);top.addView(space,new LayoutParams(0,1,1));top.addView(new StudioDesign.Icon(activity,"arrow",MUTED),new LayoutParams(dp(16),dp(16)));add(tile,top);gap(tile,7);add(tile,text(title,14,INK,true));add(tile,text(detail,11,MUTED,false));return tile;
+        LinearLayout top=row();StudioDesign.Icon symbol=new StudioDesign.Icon(activity,icon,tint);symbol.setBackground(shape((tint&0x00ffffff)|0x14000000,10,0));symbol.setPadding(dp(5),dp(5),dp(5),dp(5));top.addView(symbol,new LayoutParams(dp(32),dp(32)));View space=new View(activity);top.addView(space,new LayoutParams(0,1,1));top.addView(new StudioDesign.Icon(activity,"arrow",MUTED),new LayoutParams(dp(16),dp(16)));add(tile,top);gap(tile,7);add(tile,text(title,14,INK,true));add(tile,text(detail,11,MUTED,false));return tile;
     }
-    private void toolPair(LinearLayout p,LinearLayout a,LinearLayout b){LinearLayout r=row();r.setGravity(Gravity.TOP);weight(r,a);gap(r,8);weight(r,b);add(p,r);gap(p,8);}
+    private void toolPair(LinearLayout p,LinearLayout a,LinearLayout b){if(narrow()){add(p,a);gap(p,8);add(p,b);gap(p,8);return;}LinearLayout r=row();r.setGravity(Gravity.TOP);weight(r,a);gap(r,8);weight(r,b);add(p,r);gap(p,8);}
+    boolean pendingOnly;
+    private boolean narrow(){
+        android.content.res.Configuration c=getResources().getConfiguration();
+        return c.screenWidthDp / Math.max(1f,c.fontScale)<345;
+    }
+    private void weekly(LinearLayout hero){
+        JSONArray days=data.optJSONArray("week");
+        if(days==null||days.length()!=7)return;
+        double peak=0;
+        for(int i=0;i<7;i++)peak=Math.max(peak,days.optJSONObject(i).optDouble("value",0));
+        if(peak<=0){
+            add(hero,text("Your 7-day chart will appear here after a sale.",13,0xffc6dbeb,false));
+            return;
+        }
+        LinearLayout chart=row();
+        TextView detail=text("Last 7 days   ·   "+data.optString("weekTotal"),13,0xffd6f5ee,true);
+        detail.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        for(int i=0;i<7;i++){
+            JSONObject day=days.optJSONObject(i);
+            int height=Math.max(3,(int)Math.round(54*day.optDouble("value",0)/peak));
+            LinearLayout barCell=col();barCell.setGravity(Gravity.CENTER_HORIZONTAL);
+            gap(barCell,56-height);
+            View column=new View(activity);
+            surface(column,height==3?0xff506881:i==6?GOLD:0xff65dfc5,5,0);
+            barCell.addView(column,new LayoutParams(dp(16),dp(height)));
+            gap(barCell,4);
+            TextView label=text(day.optString("day"),11,0xffe7f3fc,false);
+            label.setGravity(Gravity.CENTER);
+            add(barCell,label);
+            String description=day.optString("date")+"   ·   "+day.optString("amount");
+            barCell.setContentDescription(description);
+            barCell.setFocusable(true);
+            barCell.setOnClickListener(v->detail.setText(description));
+            weight(chart,barCell);
+        }
+        add(hero,detail);gap(hero,6);add(hero,chart);
+    }
     private void home(){
-        String business=data.optString("business");
-        add(body,text("WORKSPACE  /  OVERVIEW",10,0xff956315,true));gap(body,3);
-        heading(body,business.isEmpty()?"Business overview":business,"Your business at a glance");
-        LinearLayout hero=col();pad(hero,17);hero.setBackground(StudioDesign.gradient(activity,22,0xff10233f,0xff214b77,0xff102742));
-        LinearLayout top=row();weight(top,text("SALES TODAY  ·  "+data.optString("currency","INR"),11,GOLD,true));StudioDesign.Icon chart=new StudioDesign.Icon(activity,"chart",GOLD);top.addView(chart,new LayoutParams(dp(27),dp(27)));add(hero,top);
-        TextView sales=text(data.optString("todaySales"),30,WHITE,true);sales.setMaxLines(2);add(hero,sales);gap(hero,5);add(hero,text(data.optString("todayCount","0")+" bills today · "+data.optInt("unpaidCount")+" outstanding bills",12,0xffd9e4f4,false));gap(hero,12);
-        add(hero,button("+ Create invoice",true,()->actions.run("newInvoice()")));add(body,hero);gap(body,12);
-        LinearLayout summary=row();metric(summary,"Received",data.optString("paid"),0xffe2f3ea);gap(summary,8);metric(summary,"Outstanding",data.optString("due"),0xfffff1dd);add(body,summary);gap(body,4);add(body,text("All-time balances · "+data.optString("currency","INR"),11,MUTED,false));gap(body,12);
-        section(body,"Quick tools");
+        String business=data.optString("business").trim();
+        String code=data.optString("currency","INR");
+        LinearLayout hero=col();pad(hero,18);
+        hero.setBackground(StudioDesign.gradient(activity,24,0xff091a34,0xff123956,0xff105251));
+        LinearLayout heading=row();
+        weight(heading,text(business.isEmpty()?"Sales overview":business,18,WHITE,true));
+        TextView tag=text(code,12,0xffb1f5e6,true);
+        tag.setPadding(dp(10),dp(6),dp(10),dp(6));surface(tag,0x263ddaba,10,0);
+        heading.addView(tag);add(hero,heading);gap(hero,14);
+        add(hero,text("TODAY   /   "+data.optInt("todayCount")+(data.optInt("todayCount")==1?" BILL":" BILLS"),11,GOLD,true));
+        add(hero,text(data.optString("todaySales"),narrow()?24:30,WHITE,true));
+        gap(hero,10);weekly(hero);gap(hero,16);
+        add(hero,button("+  Create invoice",true,()->actions.run("newInvoice()")));
+        add(body,hero);gap(body,16);
+        LinearLayout summary=card(body);
+        add(summary,text("All-time sales  ·  "+code,12,MUTED,true));
+        add(summary,text(data.optString("sales"),23,INK,true));gap(summary,12);
+        LinearLayout amounts=narrow()?col():row();
+        if(narrow()){
+            add(amounts,text("Received  "+data.optString("paid"),15,0xff08784f,true));gap(amounts,6);
+            add(amounts,text("Outstanding  "+data.optString("due"),15,0xff994112,true));
+        }else{
+            metric(amounts,"Received",data.optString("paid"),0xffe0f7ef);gap(amounts,8);
+            metric(amounts,"Outstanding",data.optString("due"),0xfffff1dd);
+        }
+        add(summary,amounts);gap(summary,10);
+        int pending=data.optInt("unpaidCount");
+        if(pending>0)add(summary,button("Review "+pending+" outstanding "+(pending==1?"bill":"bills")+"  ›",false,()->actions.run("pendingBills")));
+        else add(summary,text(data.optInt("count")==0?"No invoices yet in "+code:"All invoices paid in "+code,13,0xff087057,true));
+        LinearLayout shortcuts=row();
+        weight(shortcuts,button("Bill history",false,()->route("invoices")));gap(shortcuts,8);
+        weight(shortcuts,button("Quotations",false,()->route("quotes")));add(body,shortcuts);gap(body,16);
+section(body,"Quick tools");
         toolPair(body,toolTile("plus","Product Bill Studio","Create from catalogue",0xff24579a,()->route("productstudio")),toolTile("chart","Sales reports","Track performance",0xff08784f,()->route("reports")));
         toolPair(body,toolTile("people","Customers","Contacts and billing",0xff24579a,()->route("customers")),toolTile("box","Inventory","Stock and products",0xff8c621b,()->route("inventory")));
         toolPair(body,toolTile("template","Templates","All 30 designs",0xff7348a8,()->route("templates")),toolTile("cloud","Google Drive","Manage backup",0xff24579a,()->route("drivesettings")));
         LinearLayout recent=card(body);section(recent,"Recent bills");ArrayList<JSONObject> list=records();if(list.isEmpty()){add(recent,text("No bills yet",16,INK,true));add(recent,text("Create your first invoice to start tracking sales.",13,MUTED,false));}for(JSONObject o:list)billRow(recent,o);gap(recent,8);add(recent,button("View all bills",false,()->route("invoices")));
         section(body,"Business management");LinearLayout quick=card(body);
-        pair(quick,"Quotations",false,()->route("quotes"),"Customer ledger",()->route("ledger"));
+        pair(quick,"Sales reports",false,()->route("reports"),"Customer ledger",()->route("ledger"));
         pair(quick,"Products & services",false,()->route("products"),"Business profile",()->route("profile"));
         pair(quick,"Backup & restore",false,()->route("backupsettings"),"Cloud account",()->route("cloudaccount"));
-        LinearLayout totals=card(body);section(totals,"All-time sales · "+data.optString("currency","INR"));add(totals,text(data.optString("sales"),24,INK,true));add(totals,text(data.optString("count","0")+" total bills",13,MUTED,false));add(totals,button("View customer ledger",false,()->route("ledger")));
+        
     }
     private void billRow(LinearLayout p,JSONObject o){
-        LinearLayout r=row();pad(r,12);surface(r,0xfff7f9fc,12,BORDER);LinearLayout left=col();add(left,text(o.optString("number"),15,INK,true));gap(left,4);add(left,text(o.optString("customer"),14,INK,false));add(left,text(o.optString("date"),12,MUTED,false));String status=o.optString("status");TextView state=text(status,11,"Paid".equals(status)?0xff08784f:"Partial".equals(status)?0xff956315:0xffa12b13,true);add(left,state);weight(r,left);gap(r,8);LinearLayout right=col();TextView amount=text(o.optString("total"),15,INK,true);amount.setGravity(Gravity.END);add(right,amount);TextView view=text("View bill ›",12,0xff956315,true);view.setGravity(Gravity.END);add(right,view);r.addView(right,new LayoutParams(LayoutParams.WRAP_CONTENT,LayoutParams.WRAP_CONTENT));r.setOnClickListener(v->openBill(o.optString("id")));r.setFocusable(true);add(p,r);gap(p,8);
+        LinearLayout r=row();pad(r,12);surface(r,0xfff7f9fc,12,BORDER);LinearLayout left=col();add(left,text(o.optString("number"),15,INK,true));gap(left,4);add(left,text(o.optString("customer"),14,INK,false));add(left,text(o.optString("date"),12,MUTED,false));String status=o.optString("status");TextView state=text(status,11,"Paid".equals(status)?0xff08784f:"Partial".equals(status)?0xff956315:0xffa12b13,true);state.setPadding(dp(7),dp(3),dp(7),dp(3));surface(state,"Paid".equals(status)?0xffdcf7eb:0xffffebdc,8,0);left.addView(state);weight(r,left);gap(r,8);LinearLayout right=col();TextView amount=text(o.optString("total"),15,INK,true);amount.setGravity(Gravity.END);add(right,amount);
+        if(o.optDouble("dueAmount",0)>0){
+            TextView balance=text("Due "+o.optString("balance"),12,0xff943b1b,true);
+            balance.setGravity(Gravity.END);add(right,balance);
+        }
+        TextView view=text("View bill ›",12,0xff956315,true);view.setGravity(Gravity.END);add(right,view);weight(r,right);r.setOnClickListener(v->openBill(o.optString("id")));r.setFocusable(true);add(p,r);gap(p,8);
     }
     private void searchBox(String hint){
         EditText input=new EditText(activity);input.setSingleLine(true);input.setTextSize(15);input.setTextColor(INK);input.setHintTextColor(MUTED);input.setHint(hint);input.setContentDescription(hint);input.setText(query);input.setPadding(dp(13),dp(8),dp(13),dp(8));input.setMinHeight(dp(50));PremiumUi.field(input,12);add(body,input);gap(body,10);
         input.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){query=s.toString();limit=40;refresh();}public void afterTextChanged(Editable e){}});
     }
     private void filterButtons(String[] options){
-        filters=row();for(String item:options){TextView b=button(item.equals("all")?"All":item,item.equals(filter),()->{filter=item;limit=40;for(int i=0;i<filters.getChildCount();i++){View v=filters.getChildAt(i);if(v instanceof TextView){TextView t=(TextView)v;String label=t.getText().toString();boolean sel=label.equals(filter)||label.equals("All")&&filter.equals("all");t.setSelected(sel);}}refresh();});PremiumUi.selection(b,item.equals(filter),false);b.setTextSize(12);if(filters.getChildCount()>0)gap(filters,5);weight(filters,b);}add(body,filters);gap(body,12);
+        filters=row();for(String item:options){TextView b=button(item.equals("all")?"All":item,item.equals(filter),()->{filter=item;limit=40;for(int i=0;i<filters.getChildCount();i++){View v=filters.getChildAt(i);if(v instanceof TextView){TextView t=(TextView)v;String label=t.getText().toString();boolean sel=label.equals(filter)||label.equals("All")&&filter.equals("all");t.setSelected(sel);}}refresh();});PremiumUi.selection(b,item.equals(filter),false);b.setTextSize(12);if(filters.getChildCount()>0)gap(filters,5);b.setMinWidth(dp(68));b.setSelected(item.equals(filter));filters.addView(b,new LayoutParams(-2,-2));}HorizontalScrollView strip=new HorizontalScrollView(activity);strip.addView(filters);add(body,strip);gap(body,12);
     }
-    private void history(){heading(body,"Bill history","Search, filter and manage your saved bills.");searchBox("Search bill number or customer");filterButtons(new String[]{"all","Paid","Partial","Unpaid"});LinearLayout sortRow=row();weight(sortRow,text("Sort bills",13,MUTED,true));Spinner order=new Spinner(activity);order.setAdapter(new ArrayAdapter<>(activity,android.R.layout.simple_spinner_dropdown_item,new String[]{"Recently saved","Newest bill date","Oldest bill date","Customer A–Z"}));order.setSelection("dateNew".equals(sort)?1:"dateOld".equals(sort)?2:"name".equals(sort)?3:0);order.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> p){}public void onItemSelected(AdapterView<?> p,View v,int pos,long id){sort=pos==1?"dateNew":pos==2?"dateOld":pos==3?"name":"recent";limit=40;refresh();}});weight(sortRow,order);add(body,sortRow);gap(body,10);results=col();add(body,results);refresh();}
+    private void history(){heading(body,"Bill history","Due includes unpaid and partial bills in "+data.optString("currency")+" only.");searchBox("Bill number, customer, phone or date");filterButtons(new String[]{"all","Due","Paid","Partial","Unpaid"});LinearLayout sortRow=row();weight(sortRow,text("Sort bills",13,MUTED,true));Spinner order=new Spinner(activity);order.setAdapter(new ArrayAdapter<>(activity,android.R.layout.simple_spinner_dropdown_item,new String[]{"Recently saved","Newest bill date","Oldest bill date","Customer A–Z"}));order.setSelection("dateNew".equals(sort)?1:"dateOld".equals(sort)?2:"name".equals(sort)?3:0);order.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> p){}public void onItemSelected(AdapterView<?> p,View v,int pos,long id){sort=pos==1?"dateNew":pos==2?"dateOld":pos==3?"name":"recent";limit=40;refresh();}});weight(sortRow,order);add(body,sortRow);gap(body,10);results=col();add(body,results);refresh();}
     private void ledger(){
         heading(body,"Customer ledger","Balances in "+data.optString("currency","INR")+" only");metrics("Customers");add(body,button("Manage customers",false,()->route("customers")));gap(body,12);searchBox("Search name, phone or GSTIN");filterButtons(new String[]{"all","Outstanding"});
         LinearLayout sortRow=row();weight(sortRow,text("Sort by",13,MUTED,true));Spinner spinner=new Spinner(activity);String[] labels={"Recent","Highest due","Name A–Z"};ArrayAdapter<String> adapter=new ArrayAdapter<>(activity,android.R.layout.simple_spinner_dropdown_item,labels);spinner.setAdapter(adapter);spinner.setSelection("due".equals(sort)?1:"name".equals(sort)?2:0);spinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){sort=pos==1?"due":pos==2?"name":"recent";limit=40;refresh();}});weight(sortRow,spinner);add(body,sortRow);gap(body,10);results=col();add(body,results);refresh();
@@ -156,9 +223,13 @@ final class NativeWorkspace extends LinearLayout {
     private boolean matches(JSONObject o,String... fields){String q=query.trim().toLowerCase(Locale.ROOT);for(String k:fields)if(o.optString(k).toLowerCase(Locale.ROOT).contains(q))return true;return false;}
     private void refresh(){
         if(results==null)return;results.removeAllViews();ArrayList<JSONObject> list=records();boolean ledger="ledger".equals(screen);ArrayList<JSONObject> visible=new ArrayList<>();
-        for(JSONObject o:list){if(ledger){if((!"Outstanding".equals(filter)||o.optBoolean("outstanding"))&&matches(o,"name","phone","gstin","address"))visible.add(o);}else if(("all".equals(filter)||filter.equals(o.optString("status")))&&matches(o,"number","customer"))visible.add(o);}
+        for(JSONObject o:list){if(ledger){if((!"Outstanding".equals(filter)||o.optBoolean("outstanding"))&&matches(o,"name","phone","gstin","address"))visible.add(o);}else if(("all".equals(filter)||filter.equals(o.optString("status"))||("Due".equals(filter)&&o.optDouble("dueAmount",0)>0&&data.optString("currency").equals(o.optString("currency"))))&&matches(o,"number","customer","phone","date"))visible.add(o);}
         if(!ledger&&!"recent".equals(sort))Collections.sort(visible,(a,b)->"name".equals(sort)?a.optString("customer").compareToIgnoreCase(b.optString("customer")):"dateOld".equals(sort)?a.optString("date").compareTo(b.optString("date")):b.optString("date").compareTo(a.optString("date")));
         if(ledger)Collections.sort(visible,(a,b)->"due".equals(sort)?Double.compare(b.optDouble("dueNumber"),a.optDouble("dueNumber")):"name".equals(sort)?a.optString("name").compareToIgnoreCase(b.optString("name")):b.optString("last").compareTo(a.optString("last")));
+        if(!ledger&&"Due".equals(filter)){
+            double balance=0;for(JSONObject bill:visible)balance+=bill.optDouble("dueAmount",0);
+            add(results,text("Outstanding  "+NativeStore.money(balance,data.optString("currency")),18,INK,true));gap(results,5);
+        }
         add(results,text(visible.size()+(ledger?" customers":" bills"),13,MUTED,true));gap(results,9);
         if(visible.isEmpty())add(card(results),text(ledger?"No matching customers.":"No matching bills.",14,MUTED,false));
         for(int i=0;i<Math.min(limit,visible.size());i++){JSONObject o=visible.get(i);if(ledger){LinearLayout c=card(results);add(c,text(o.optString("name"),17,INK,true));add(c,text(o.optString("phone")+" · "+o.optInt("count")+" bills",12,MUTED,false));if(!o.optString("address").isEmpty())add(c,text(o.optString("address"),12,MUTED,false));gap(c,8);add(c,text("Sales  "+o.optString("sales")+"    Received  "+o.optString("paid"),13,INK,false));gap(c,5);add(c,text("Outstanding  "+o.optString("due"),16,o.optBoolean("outstanding")?0xffa12b13:0xff08784f,true));}else billRow(results,o);}
