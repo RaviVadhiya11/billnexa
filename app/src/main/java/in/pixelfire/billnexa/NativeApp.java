@@ -40,7 +40,7 @@ final class NativeApp extends LinearLayout {
     TextView txt(String s,int size,int color,boolean bold){TextView t=new TextView(a);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setPadding(0,dp(3),0,dp(3));t.setTextIsSelectable(false);return t;}
     TextView button(String s,boolean main,Runnable run){TextView t=txt(s,14,INK,true);PremiumUi.action(t,main?GOLD:0xffe6edf6,14);t.setGravity(Gravity.CENTER);t.setMinHeight(dp(48));t.setPadding(dp(10),dp(9),dp(10),dp(9));t.setOnClickListener(v->run.run());t.setFocusable(true);return t;}
     void btn(LinearLayout l,String s,boolean main,Runnable run){add(l,button(s,main,run));gap(l,8);}
-    void pair(LinearLayout l,String x,Runnable r,String y,Runnable s){LinearLayout line=row();weight(line,button(x,true,r));gap(line,8);weight(line,button(y,false,s));add(l,line);gap(l,8);}
+    void pair(LinearLayout l,String x,Runnable r,String y,Runnable s){if(getResources().getConfiguration().fontScale>1.25f){btn(l,x,true,r);btn(l,y,false,s);return;}LinearLayout line=row();weight(line,button(x,true,r));gap(line,8);weight(line,button(y,false,s));add(l,line);gap(l,8);}
     LinearLayout card(LinearLayout l){LinearLayout c=col();StudioDesign.card(c);c.setPadding(dp(15),dp(14),dp(15),dp(14));add(l,c);gap(l,12);return c;}
     void title(String t,String sub){add(body,txt("BILLNEXA  /  WORKSPACE",10,0xff956315,true));gap(body,3);add(body,txt(t,25,INK,true));add(body,txt(sub,13,MUTED,false));gap(body,14);}
     void label(LinearLayout l,String t){add(l,txt(t,13,MUTED,true));}
@@ -55,9 +55,43 @@ final class NativeApp extends LinearLayout {
     void select(LinearLayout l,String title,String[] labels,String[] values,String current,Sink fn){label(l,title);Spinner s=new Spinner(a);s.setAdapter(new ArrayAdapter<>(a,android.R.layout.simple_spinner_dropdown_item,labels));int index=Arrays.asList(values).indexOf(current);s.setSelection(Math.max(0,index));s.setMinimumHeight(dp(48));add(l,s);gap(l,8);s.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> p){}public void onItemSelected(AdapterView<?> p,View v,int pos,long id){fn.accept(values[pos]);}});}
     void keyboard(boolean shown){workspace.keyboardVisible(shown);if(nav!=null)nav.setVisibility(shown?GONE:VISIBLE);}
     void navigate(String target){if(editing&&!"edit".equals(target)){confirm("Discard draft?","Unsaved changes will be lost.",()->{editing=false;draft=null;show(target);});}else if(!editing&&"home".equals(target)&&!"home".equals(screen)&&!cloud.busy()&&!drive.busy())AdBanner.returnHome(a,screen,()->show(target));else show(target);}
-    void command(String c){if(c.equals("cloudPopup()")){if(cloud.signedIn())navigate("cloudaccount");else accountPopup();}else if(c.equals("currencySettings()"))navigate("currencysettings");else if(c.equals("adPrivacy()"))AdBanner.preferences(a,()->show("settings"));else if(c.equals("toggleAds()"))AdBanner.togglePreference(a,()->show("settings"));else if(c.equals("rewardedAd()"))AdBanner.rewardedChoice(a);else if(c.equals("newInvoice()"))newBill("standard");else if(c.equals("openDeveloperProfile()"))a.openExternal("https://www.instagram.com/ravivadhiya_07?cnvx=MXc4djRqZmxlb2R3OQ==");else if(c.startsWith("go(")||c.startsWith("openInvoice(")){try{String arg=(String)new JSONTokener(c.substring(c.indexOf('(')+1,c.length()-1)).nextValue();if(c.startsWith("go("))navigate(arg);else open(arg);}catch(Exception e){error(e);}}}
-    JSONObject snapshot(String target){JSONObject out=obj("screen",target,"business",str(sub(db(),"business"),"name"),"currency",workspaceCurrency(),"signedIn",cloud.signedIn());JSONArray list=new JSONArray();double sales=0,paid=0,due=0;Map<String,JSONObject> groups=new LinkedHashMap<>();JSONArray all=arr(db(),"invoices");for(int j=all.length()-1;j>=0;j--){JSONObject i=all.optJSONObject(j);if(quote(i))continue;Totals t=new Totals(i);boolean same=workspaceCurrency().equals(NativeStore.currency(i));if(same){sales+=t.total;paid+=t.paid;due+=t.due;}JSONObject c=sub(i,"customer");if(!"home".equals(target)||list.length()<5)list.put(obj("id",str(i,"id"),"number",str(i,"number"),"customer",str(c,"name"),"date",str(i,"date"),"status",t.status(),"total",billMoney(i,t.total)));if(!same)continue;String key=NativeStore.row(str(c,"name").toLowerCase(Locale.ROOT),str(c,"phone"),str(c,"gstin")).toString();JSONObject g=groups.get(key);if(g==null){g=obj("name",str(c,"name"),"phone",str(c,"phone"),"gstin",str(c,"gstin"),"address",str(c,"address"),"last",str(i,"date"),"count",0,"salesNumber",0,"paidNumber",0,"dueNumber",0);groups.put(key,g);}put(g,"count",g.optInt("count")+1);put(g,"salesNumber",n(g,"salesNumber")+t.total);put(g,"paidNumber",n(g,"paidNumber")+t.paid);put(g,"dueNumber",n(g,"dueNumber")+t.due);}
-        int count=0,todayCount=0,unpaidCount=0;double todaySales=0;String dateToday=today();for(int j=0;j<all.length();j++){JSONObject i=all.optJSONObject(j);if(quote(i)||!workspaceCurrency().equals(NativeStore.currency(i)))continue;count++;Totals t=new Totals(i);if(t.due>0)unpaidCount++;if(dateToday.equals(str(i,"date"))){todayCount++;todaySales+=t.total;}}put(out,"todaySales",money(todaySales));put(out,"todayCount",todayCount);put(out,"unpaidCount",unpaidCount);
+    void command(String c){if(c.equals("pendingBills")){workspace.pendingOnly=true;navigate("invoices");}else if(c.equals("cloudPopup()")){if(cloud.signedIn())navigate("cloudaccount");else accountPopup();}else if(c.equals("currencySettings()"))navigate("currencysettings");else if(c.equals("adPrivacy()"))AdBanner.preferences(a,()->show("settings"));else if(c.equals("toggleAds()"))AdBanner.togglePreference(a,()->show("settings"));else if(c.equals("rewardedAd()"))AdBanner.rewardedChoice(a);else if(c.equals("newInvoice()"))newBill("standard");else if(c.equals("openDeveloperProfile()"))a.openExternal("https://www.instagram.com/ravivadhiya_07?cnvx=MXc4djRqZmxlb2R3OQ==");else if(c.startsWith("go(")||c.startsWith("openInvoice(")){try{String arg=(String)new JSONTokener(c.substring(c.indexOf('(')+1,c.length()-1)).nextValue();if(c.startsWith("go("))navigate(arg);else open(arg);}catch(Exception e){error(e);}}}
+    JSONObject snapshot(String target){JSONObject out=obj("screen",target,"business",str(sub(db(),"business"),"name"),"currency",workspaceCurrency(),"signedIn",cloud.signedIn());JSONArray list=new JSONArray();double sales=0,paid=0,due=0;Map<String,JSONObject> groups=new LinkedHashMap<>();JSONArray all=arr(db(),"invoices");
+        String currentCurrency=workspaceCurrency();
+        java.util.Calendar day=java.util.Calendar.getInstance();
+        java.text.SimpleDateFormat iso=new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US);
+        java.text.SimpleDateFormat shortDay=new java.text.SimpleDateFormat("EEE",Locale.US);
+        String dateToday=iso.format(day.getTime());
+        Map<String,Integer> bucket=new LinkedHashMap<>();
+        JSONArray week=new JSONArray();
+        double[] amounts=new double[7];
+        int count=0,todayCount=0,unpaidCount=0;
+        double todaySales=0,weekTotal=0;
+        if("home".equals(target)){
+            day.add(Calendar.DAY_OF_YEAR,-6);
+            for(int k=0;k<7;k++){
+                String date=iso.format(day.getTime());
+                bucket.put(date,k);
+                week.put(obj("day",shortDay.format(day.getTime()),"date",date));
+                day.add(Calendar.DAY_OF_YEAR,1);
+            }
+        }
+        for(int j=all.length()-1;j>=0;j--){JSONObject i=all.optJSONObject(j);if(quote(i))continue;Totals t=new Totals(i);boolean same=currentCurrency.equals(NativeStore.currency(i));
+            if(same){
+                sales+=t.total;paid+=t.paid;due+=t.due;count++;
+                if(t.due>0)unpaidCount++;
+                String date=str(i,"date");
+                if(dateToday.equals(date)){todayCount++;todaySales+=t.total;}
+                Integer slot=bucket.get(date);
+                if(slot!=null){amounts[slot]+=t.total;weekTotal+=t.total;}
+            }JSONObject c=sub(i,"customer");if(!"home".equals(target)||list.length()<5)list.put(obj("id",str(i,"id"),"number",str(i,"number"),"customer",str(c,"name"),"date",str(i,"date"),"status",t.status(),"phone",str(c,"phone"),"currency",NativeStore.currency(i),"dueAmount",t.due,"balance",billMoney(i,t.due),"total",billMoney(i,t.total)));if(!same||!"ledger".equals(target))continue;String key=NativeStore.row(str(c,"name").toLowerCase(Locale.ROOT),str(c,"phone"),str(c,"gstin")).toString();JSONObject g=groups.get(key);if(g==null){g=obj("name",str(c,"name"),"phone",str(c,"phone"),"gstin",str(c,"gstin"),"address",str(c,"address"),"last",str(i,"date"),"count",0,"salesNumber",0,"paidNumber",0,"dueNumber",0);groups.put(key,g);}put(g,"count",g.optInt("count")+1);put(g,"salesNumber",n(g,"salesNumber")+t.total);put(g,"paidNumber",n(g,"paidNumber")+t.paid);put(g,"dueNumber",n(g,"dueNumber")+t.due);}
+        for(int k=0;k<week.length();k++){
+            put(week.optJSONObject(k),"value",amounts[k]);
+            put(week.optJSONObject(k),"amount",money(amounts[k]));
+        }
+        put(out,"week",week);
+        put(out,"weekTotal",money(weekTotal));
+        put(out,"todaySales",money(todaySales));put(out,"todayCount",todayCount);put(out,"unpaidCount",unpaidCount);
         if("ledger".equals(target)){JSONArray customers=arr(db(),"customers");for(int j=0;j<customers.length();j++){JSONObject c=customers.optJSONObject(j);String k=NativeStore.row(str(c,"name").toLowerCase(Locale.ROOT),str(c,"phone"),str(c,"gstin")).toString();if(!groups.containsKey(k))groups.put(k,obj("name",str(c,"name"),"phone",str(c,"phone"),"gstin",str(c,"gstin"),"address",str(c,"address"),"last","","count",0,"salesNumber",0,"paidNumber",0,"dueNumber",0));}list=new JSONArray();for(JSONObject g:groups.values()){put(g,"sales",money(n(g,"salesNumber")));put(g,"paid",money(n(g,"paidNumber")));put(g,"due",money(n(g,"dueNumber")));put(g,"outstanding",n(g,"dueNumber")>0);list.put(g);}}
         put(out,"sales",money(sales));put(out,"paid",money(paid));put(out,"due",money(due));put(out,"count",count);put(out,"rows",list);return out;}
     void show(String target){screen=target;removeAllViews();nav=null;if(workspace.supports(target)){workspace.show(snapshot(target));addView(workspace,new LayoutParams(-1,-1));return;}
@@ -71,16 +105,48 @@ final class NativeApp extends LinearLayout {
     void newBill(String kind){if(editing){confirm("Discard draft?","Start a new document?",()->{editing=false;newBill(kind);});return;}JSONObject b=copy(sub(db(),"business"));draft=obj("id",id(),"number",("quote".equals(kind)?"QT":str(b,"prefix").isEmpty()?"INV":str(b,"prefix"))+"-"+String.format(Locale.US,"%04d",db().optLong("next",1)),"date",today(),"dueDate","","taxMode","none","kind",kind,"business",b,"customer",customer(),"items",new JSONArray(),"paid",0,"payment","Cash","notes","Thank you for your business!");String preferred=BillTemplates.get(str(db(),"defaultTemplate")).id;put(draft,"template",preferred);put(draft,"currency",workspaceCurrency());if("product".equals(kind))put(sub(draft,"customer"),"name","Walk-in customer");editing=true;show("edit");}
     void open(String id){activeId=id;editing=false;draft=null;show("preview");}
     JSONObject bill(){return find(arr(db(),"invoices"),activeId);}
-    void shopFields(LinearLayout c,JSONObject b){bind(c,"Shop / Business name *",b,"name",TEXT);bind(c,"Address",b,"address",MULTI);bind(c,"Phone",b,"phone",TEXT);bind(c,"Email",b,"email",TEXT);bind(c,"GSTIN",b,"gstin",TEXT);bind(c,"State",b,"state",TEXT);bind(c,"Bank details",b,"bank",MULTI);bind(c,"UPI ID",b,"upi",TEXT);ImageView image=new ImageView(a);image.setAdjustViewBounds(true);image.setMaxHeight(dp(80));displayLogo(image,str(b,"logo"));add(c,image);pair(c,"Choose logo",()->a.chooseLogo(v->{put(b,"logo",v);displayLogo(image,v);}),"Remove logo",()->{b.remove("logo");displayLogo(image,"");});}
+    LinearLayout extraFields(LinearLayout parent,String label){
+        LinearLayout details=col();
+        TextView toggle=button("+  "+label,false,()->{});
+        toggle.setOnClickListener(v->{
+            boolean expand=details.getVisibility()!=View.VISIBLE;
+            details.setVisibility(expand?View.VISIBLE:View.GONE);
+            toggle.setText((expand?"−  ":"+  ")+label);
+        });
+        add(parent,toggle);gap(parent,8);add(parent,details);details.setVisibility(View.GONE);
+        return details;
+    }
+    void shopFields(LinearLayout parent,JSONObject b){
+        bind(parent,"Shop / Business name *",b,"name",TEXT);
+        LinearLayout c="edit".equals(screen)?extraFields(parent,"Contact, GST, bank & logo"):parent;bind(c,"Address",b,"address",MULTI);bind(c,"Phone",b,"phone",TEXT);bind(c,"Email",b,"email",TEXT);bind(c,"GSTIN",b,"gstin",TEXT);bind(c,"State",b,"state",TEXT);bind(c,"Bank details",b,"bank",MULTI);bind(c,"UPI ID",b,"upi",TEXT);ImageView image=new ImageView(a);image.setAdjustViewBounds(true);image.setMaxHeight(dp(80));displayLogo(image,str(b,"logo"));add(c,image);pair(c,"Choose logo",()->a.chooseLogo(v->{put(b,"logo",v);displayLogo(image,v);}),"Remove logo",()->{b.remove("logo");displayLogo(image,"");});}
     void displayLogo(ImageView v,String logo){try{if(logo.isEmpty()){v.setImageDrawable(null);v.setVisibility(GONE);return;}byte[] x=android.util.Base64.decode(logo.substring(logo.indexOf(',')+1),android.util.Base64.DEFAULT);v.setImageBitmap(BitmapFactory.decodeByteArray(x,0,x.length));v.setVisibility(VISIBLE);}catch(Exception e){v.setVisibility(GONE);}}
-    void customerFields(LinearLayout c,JSONObject o){bind(c,"Customer name *",o,"name",TEXT);bind(c,"Phone",o,"phone",TEXT);bind(c,"Address",o,"address",MULTI);bind(c,"GSTIN",o,"gstin",TEXT);}
+    void customerFields(LinearLayout parent,JSONObject o){bind(parent,"Customer name *",o,"name",TEXT);bind(parent,"Phone",o,"phone",TEXT);LinearLayout c="edit".equals(screen)?extraFields(parent,"Address & GSTIN"):parent;bind(c,"Address",o,"address",MULTI);bind(c,"GSTIN",o,"gstin",TEXT);}
     void editor(){if(draft==null){show("home");return;}title(quote(draft)?"Create quotation":"Create bill","Shop details, items and payment");LinearLayout c=card(body);add(c,txt("Shop / Business",18,INK,true));shopFields(c,sub(draft,"business"));CheckBox remember=new CheckBox(a);remember.setText("Save shop details for future bills");remember.setChecked(draft.optBoolean("rememberShop"));remember.setOnCheckedChangeListener((v,on)->put(draft,"rememberShop",on));add(c,remember);
         c=card(body);btn(c,"Bill template · "+BillTemplates.get(str(draft,"template")).name,false,()->chooseTemplate(str(draft,"template"),id->{put(draft,"template",id);show("edit");}));btn(c,"Bill currency · "+NativeStore.currency(draft),false,()->chooseBillCurrency());bind(c,"Bill number",draft,"number",TEXT);bind(c,"Date (YYYY-MM-DD)",draft,"date",TEXT);bind(c,quote(draft)?"Valid until":"Due date (optional)",draft,"dueDate",TEXT);select(c,"Tax type",new String[]{"Non-GST","CGST + SGST","IGST"},new String[]{"none","local","inter"},str(draft,"taxMode"),v->put(draft,"taxMode",v));
-        c=card(body);pair(c,"Select customer",()->pick("customers",x->{put(draft,"customer",copy(x));show("edit");}),"New customer",()->{put(draft,"customer",customer());show("edit");});customerFields(c,sub(draft,"customer"));
+        c=card(body);add(c,txt("Customer",18,INK,true));gap(c,8);pair(c,"Select customer",()->pick("customers",x->{put(draft,"customer",copy(x));show("edit");}),"New customer",()->{put(draft,"customer",customer());show("edit");});customerFields(c,sub(draft,"customer"));
         c=card(body);add(c,txt("Products / services",18,INK,true));pair(c,"Search catalogue",()->pick("products",x->{JSONObject p=copy(x);put(p,"productId",str(x,"id"));put(p,"qty",1);if(!p.has("discount"))put(p,"discount",0);arr(draft,"items").put(p);show("edit");}),"Add custom item",()->itemDialog(null,-1));
         btn(c,"Add new catalogue product",false,()->directoryDialog(false,null,true));
         JSONArray items=arr(draft,"items");for(int j=0;j<items.length();j++){final int idx=j;JSONObject x=items.optJSONObject(j);LinearLayout r=card(c);add(r,txt(str(x,"name"),16,INK,true));add(r,txt(quantity(n(x,"qty"))+" "+str(x,"unit")+" × "+billMoney(draft,n(x,"rate"))+" · Discount "+quantity(n(x,"discount"))+"%",13,MUTED,false));pair(r,"Edit item",()->itemDialog(x,idx),"Remove",()->{arr(draft,"items").remove(idx);show("edit");});}
-        c=card(body);if(!quote(draft)){bindNumber(c,"Amount received ("+NativeStore.currency(draft)+")",draft,"paid");select(c,"Payment method",new String[]{"Cash","UPI","Card","Bank transfer","Other"},new String[]{"Cash","UPI","Card","Bank transfer","Other"},str(draft,"payment"),v->put(draft,"payment",v));btn(c,"Mark fully paid",false,()->{put(draft,"paid",new Totals(draft).total);show("edit");});}bind(c,"Notes / terms",draft,"notes",MULTI);add(c,txt("Current total: "+billMoney(draft,new Totals(draft).total),20,ORANGE,true));btn(c,"Save & preview",true,()->safe(this::saveBill));}
+        c=card(body);
+        LinearLayout totalPanel=col();totalPanel.setPadding(dp(16),dp(14),dp(16),dp(14));
+        totalPanel.setBackground(StudioDesign.gradient(a,18,NAVY,0xff105251));
+        add(totalPanel,txt(quote(draft)?"QUOTATION TOTAL":"INVOICE TOTAL",12,GOLD,true));
+        add(totalPanel,txt(billMoney(draft,new Totals(draft).total),23,WHITE,true));
+        add(c,totalPanel);gap(c,10);
+        if(!quote(draft)){
+            TextView balance=txt("",15,WHITE,true);add(totalPanel,balance);
+            EditText received=field(c,"Amount received ("+NativeStore.currency(draft)+")",quantity(n(draft,"paid")),NUM);
+            Sink paymentInput=value->{
+                double amount;
+                try{amount=value.isEmpty()?0:Double.parseDouble(value);}catch(Exception ignored){amount=-1;}
+                if(!finite(amount))amount=-1;
+                put(draft,"paid",amount);
+                Totals current=new Totals(draft);
+                boolean valid=amount>=0&&amount<=current.total;
+                balance.setText(valid?"Balance due   "+billMoney(draft,current.due):"Check the payment amount");
+                balance.setTextColor(valid?0xffb1f5e6:0xffffd899);
+            };
+            watch(received,paymentInput);paymentInput.accept(val(received));select(c,"Payment method",new String[]{"Cash","UPI","Card","Bank transfer","Other"},new String[]{"Cash","UPI","Card","Bank transfer","Other"},str(draft,"payment"),v->put(draft,"payment",v));btn(c,"Mark fully paid",false,()->{put(draft,"paid",new Totals(draft).total);show("edit");});}bind(c,"Notes / terms",draft,"notes",MULTI);btn(c,"Save & preview",true,()->safe(this::saveBill));}
     interface Choice {void selected(JSONObject o);}
     void pick(String type,Choice callback){LinearLayout l=col();l.setPadding(dp(16),dp(8),dp(16),dp(8));EditText q=field(l,"Search name, phone, SKU, HSN","",TEXT);ScrollView scroll=new ScrollView(a);LinearLayout rows=col();scroll.addView(rows);l.addView(scroll,new LayoutParams(-1,dp(280)));AlertDialog dialog=new AlertDialog.Builder(a).setTitle("customers".equals(type)?"Choose customer":"Choose product").setView(l).setNegativeButton("Cancel",null).create();Runnable update=()->{rows.removeAllViews();JSONArray list=arr(db(),type);String term=val(q).toLowerCase(Locale.ROOT);int shown=0;for(int j=0;j<list.length()&&shown<100;j++){JSONObject o=list.optJSONObject(j);String hay=(str(o,"name")+" "+str(o,"phone")+" "+str(o,"sku")+" "+str(o,"hsn")+" "+str(o,"category")).toLowerCase(Locale.ROOT);if(!hay.contains(term)||("products".equals(type)&&"edit".equals(screen)&&draft!=null&&!NativeStore.currency(draft).equals(NativeStore.currency(o))))continue;shown++;btn(rows,str(o,"name")+("products".equals(type)?" · "+productMoney(o,n(o,"rate")):" · "+str(o,"phone")),false,()->{dialog.dismiss();callback.selected(o);});}if(shown==0)add(rows,txt("No matching records.",14,MUTED,false));};watch(q,v->update.run());update.run();dialog.show();}
     JSONObject blankProduct(){return obj("id",id(),"name","","hsn","","unit","pcs","rate",0,"gst",0,"discount",0,"sku","","category","");}
