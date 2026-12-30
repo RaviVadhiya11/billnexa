@@ -57,7 +57,15 @@ jobs:
               for _ in range(4):
                   try:
                       sh('uiautomator','dump','/sdcard/current.xml')
-                      return ET.fromstring(adb('exec-out','cat','/sdcard/current.xml'))
+                      root=ET.fromstring(adb('exec-out','cat','/sdcard/current.xml'))
+                      if any("Pixel Launcher isn" in n.get('text','') for n in root.iter()):
+                          for n in root.iter():
+                              if n.get('text')=='Close app':
+                                  x,y,r,b=map(int,re.findall(r'\d+',n.get('bounds')))
+                                  sh('input','tap',(x+r)//2,(y+b)//2)
+                          time.sleep(2)
+                          continue
+                      return root
                   except Exception: time.sleep(1)
               raise Exception('UI not ready')
           def snap(name):
@@ -70,13 +78,14 @@ jobs:
                   root=tree()
                   for n in root.iter('node'):
                       if value!=None and n.get('class')!='android.widget.EditText':continue
-                      if label.casefold() not in (n.get('text','').casefold(),n.get('content-desc','').casefold()):continue
+                      if ' '.join(label.casefold().split()) not in [' '.join(n.get(attr,'').casefold().split()) for attr in ['text','content-desc']]:continue
                       x,y,r,b=map(int,re.findall(r'\d+',n.get('bounds')))
                       if b-y<18:continue
                       sh('input','tap',(x+r)//2,(y+b)//2)
                       time.sleep(.5)
                       if value!=None:
                           sh('input','keyevent','KEYCODE_MOVE_END')
+                          if label=='Rate INR':sh('input','keyevent','KEYCODE_DEL')
                           sh('input','text',value)
                           if 'mInputShown=true' in sh('dumpsys','input_method'):sh('input','keyevent','4')
                       return
@@ -85,7 +94,8 @@ jobs:
               raise Exception(label)
           try:
               sh('settings','put','secure','show_ime_with_hard_keyboard','0')
-              start(240)
+              time.sleep(8)
+              start(260)
               tap('Create new bill')
               tap('Shop / Business name *','Cedar')
               tap('Customer name *','Aria')
