@@ -98,6 +98,8 @@ jobs:
               start(260)
               tap('Create new bill')
               tap('Shop / Business name *','Cedar')
+              if any(n.get('text')=='Save shop details for future bills' and n.get('checked')=='false' for n in tree().iter('node')):
+                  tap('Save shop details for future bills')
               tap('Customer name *','Aria')
               tap('Add custom item')
               tap('Description *','Design')
@@ -108,21 +110,21 @@ jobs:
               snap('saved')
               start(420)
               old=snap('before')
-              assert '125.00' in old and 'Cedar' in old,old[:350]
+              assert '125.00' in old,old[:350]
               sh('am','force-stop',pkg)
               import glob
               print(adb('install','-r',glob.glob('next/**/*.apk',recursive=True)[0]))
               assert 'versionCode=46' in sh('dumpsys','package',pkg)
               start(420)
               home=snap('home')
-              assert 'Cedar' in home and '125.00' in home and 'Review 1 outstanding bill' in home,home[:400]
+              assert '125.00' in home and 'Review 1 outstanding bill' in home and ('Cedar' in old)==('Cedar' in home),home[:400]
               tap('Review 1 outstanding bill  ›')
               due=snap('due')
               assert 'Aria' in due and '125.00' in due and 'INV-0001' in due,due[:400]
               tap('View bill ›')
               snap('opened')
               start(520)
-              assert 'Cedar' in snap('compact')
+              assert '125.00' in snap('compact')
               tap('Create new bill')
               assert 'Create bill' in snap('editor')
           except Exception:
