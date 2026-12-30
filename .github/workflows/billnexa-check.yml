@@ -16,6 +16,12 @@ jobs:
           run-id: 51561687174
           name: BillNexa-signed-distribution-APK
           path: build
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52808042458
+          name: BillNexa-signed-distribution-APK
+          path: next
       - name: Start Android 35 and check signed app
         run: |
           set -eu
@@ -35,16 +41,84 @@ jobs:
           pkg=in.pixelfire.billnexa
           adb shell dumpsys package "$pkg" | grep 'versionCode=45'
           mkdir shots
-          for density in 420 520; do
-            adb shell wm density "$density"
-            adb shell am force-stop "$pkg"
-            adb shell am start -W -n "$pkg/.MainActivity"
-            sleep 10
-            adb exec-out screencap -p > shots/$density.png
-            adb shell uiautomator dump /sdcard/window.xml && adb pull /sdcard/window.xml shots/$density.xml
-            adb shell pidof "$pkg" || { adb logcat -b crash -d | tail -60; exit 1; }
-            adb shell dumpsys activity activities | grep -m1 'mResumedActivity\|topResumedActivity' || true
-          done
+          python3 - <<'PY'
+          import subprocess as sp, time, xml.etree.ElementTree as ET, re
+          def adb(*a):
+              return sp.check_output(['adb',*map(str,a)],timeout=45)
+          def sh(*a):
+              return adb('shell',*a).decode().strip()
+          pkg='in.pixelfire.billnexa'
+          def start(density):
+              sh('am','force-stop',pkg)
+              sh('wm','density',density)
+              sh('am','start','-W','-n',pkg+'/.MainActivity')
+              time.sleep(6)
+          def tree():
+              for _ in range(4):
+                  try:
+                      sh('uiautomator','dump','/sdcard/current.xml')
+                      return ET.fromstring(adb('exec-out','cat','/sdcard/current.xml'))
+                  except Exception: time.sleep(1)
+              raise Exception('UI not ready')
+          def snap(name):
+              open('shots/'+name+'.png','wb').write(adb('exec-out','screencap','-p'))
+              root=tree()
+              ET.ElementTree(root).write('shots/'+name+'.xml')
+              return ' '.join(n.get('text','') for n in root.iter())
+          def tap(label,value=None):
+              for j in range(11):
+                  root=tree()
+                  for n in root.iter('node'):
+                      if value!=None and n.get('class')!='android.widget.EditText':continue
+                      if label.casefold() not in (n.get('text','').casefold(),n.get('content-desc','').casefold()):continue
+                      x,y,r,b=map(int,re.findall(r'\d+',n.get('bounds')))
+                      if b-y<18:continue
+                      sh('input','tap',(x+r)//2,(y+b)//2)
+                      time.sleep(.5)
+                      if value!=None:
+                          sh('input','keyevent','KEYCODE_MOVE_END')
+                          sh('input','text',value)
+                          if 'mInputShown=true' in sh('dumpsys','input_method'):sh('input','keyevent','4')
+                      return
+                  sh('input','swipe',750,1750,750,790,510)
+                  time.sleep(.6)
+              raise Exception(label)
+          try:
+              sh('settings','put','secure','show_ime_with_hard_keyboard','0')
+              start(240)
+              tap('Create new bill')
+              tap('Shop / Business name *','Cedar')
+              tap('Customer name *','Aria')
+              tap('Add custom item')
+              tap('Description *','Design')
+              tap('Rate INR','125')
+              tap('Save')
+              tap('Save & preview')
+              time.sleep(3)
+              snap('saved')
+              start(420)
+              old=snap('before')
+              assert '125.00' in old and 'Cedar' in old,old[:350]
+              sh('am','force-stop',pkg)
+              import glob
+              print(adb('install','-r',glob.glob('next/**/*.apk',recursive=True)[0]))
+              assert 'versionCode=46' in sh('dumpsys','package',pkg)
+              start(420)
+              home=snap('home')
+              assert 'Cedar' in home and '125.00' in home and 'Review 1 outstanding bill' in home,home[:400]
+              tap('Review 1 outstanding bill  ›')
+              due=snap('due')
+              assert 'Aria' in due and '125.00' in due and 'INV-0001' in due,due[:400]
+              tap('View bill ›')
+              snap('opened')
+              start(520)
+              assert 'Cedar' in snap('compact')
+              tap('Create new bill')
+              assert 'Create bill' in snap('editor')
+          except Exception:
+              snap('failure')
+              raise
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
